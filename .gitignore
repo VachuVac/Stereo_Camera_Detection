@@ -1,0 +1,25 @@
+# V gitu je jen kod a dokumentace. Data se prenaseji zvlast, viz README.md.
+
+# Data
+captures/
+calib/
+test_object/
+media/
+tools/legacy/models/
+*.db3
+*.mp4
+*.avi
+*.ply
+*.stl
+*.pt
+
+# Prostredi
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Editor a system
+.vscode/
+Thumbs.db
+desktop.ini

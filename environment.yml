@@ -1,0 +1,15 @@
+# Spolecne prostredi pro snimaci notebook i server.
+#   conda env create -f environment.yml
+#   conda env update -f environment.yml --prune    po zmene tohoto souboru
+#   conda activate beton
+name: beton
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      - pyrealsense2==2.59.1.11053
+      - numpy==2.5.4
+      - opencv-python==5.0.0.93
