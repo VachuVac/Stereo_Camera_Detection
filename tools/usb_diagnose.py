@@ -1,11 +1,14 @@
-"""Sama najde kamery RealSense D400 (vcetne D457) a vypise rychlost USB a cestu k radici.
+"""Sama najde kamery RealSense D400 (vcetne D457) a vypise rychlost USB a USB radic kazde kamery.
 
 Kamera se hleda podle jmena ve Windows a v SDK, takze nezalezi na portu ani kabelu.
-D457 se v USB rezimu hlasi jako D455.
+D457 se v USB rezimu hlasi jako D455. Kamery na jednom radici se deli o jeho propustnost.
 
-Spusteni:  python tools/usb_diagnose.py
+Spusteni:
+  python tools/usb_diagnose.py          rychle: rychlost USB a radic kazde kamery
+  python tools/usb_diagnose.py --hubs   navic cesta pres huby (pomale, hodi se, kdyz kamera jede na USB 2)
 Navratovy kod: 0 = aspon jedna kamera nalezena a viditelna v SDK, 1 = jinak.
 """
+import argparse
 import base64
 import json
 import re
@@ -13,6 +16,19 @@ import subprocess
 import sys
 
 import pyrealsense2 as rs
+
+# Vrati JSON: pro kazde USB zarizeni jeho radic. Jeden dotaz, trva zlomek sekundy.
+PS_CONTROLLERS = r"""
+$ErrorActionPreference = 'SilentlyContinue'
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+$names = @{}
+Get-CimInstance Win32_USBController | ForEach-Object { $names[$_.DeviceID] = $_.Name }
+$rows = Get-CimInstance Win32_USBControllerDevice | ForEach-Object {
+    $c = $_.Antecedent.DeviceID
+    [pscustomobject]@{ device = [string]$_.Dependent.DeviceID; controller = [string]$c; name = [string]$names[$c] }
+}
+ConvertTo-Json -InputObject @($rows) -Compress
+"""
 
 # Vrati JSON: pro kazdou kameru jeji rozhrani a cestu od kamery az po USB radic.
 PS_SCRIPT = r"""
@@ -70,22 +86,33 @@ ConvertTo-Json -InputObject @($result) -Depth 5 -Compress
 """
 
 
-def query_windows():
-    """Cesty kamer k radicum z Windows. Pri chybe vrati [], udaje z SDK se vypisou i tak."""
-    encoded = base64.b64encode(PS_SCRIPT.encode("utf-16-le")).decode("ascii")
+def run_powershell(script, timeout, what):
+    """Vrati JSON z PowerShellu. Pri chybe vrati [], udaje z SDK se vypisou i tak."""
+    encoded = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
     try:
         proc = subprocess.run(
             ["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
             capture_output=True,
-            timeout=120,
+            timeout=timeout,
         )
     except subprocess.TimeoutExpired:
-        print("Dotaz na Windows nedobehl do 120 s, cesta k radici nebude znama.\n", file=sys.stderr)
+        print(f"Dotaz na Windows ({what}) nedobehl do {timeout} s.\n", file=sys.stderr)
         return []
     if proc.returncode != 0:
-        print("Dotaz na Windows selhal:", proc.stderr.decode("utf-8", "replace"), file=sys.stderr)
+        print(f"Dotaz na Windows ({what}) selhal:", proc.stderr.decode("utf-8", "replace"), file=sys.stderr)
         return []
     return json.loads(proc.stdout.decode("utf-8-sig") or "[]")
+
+
+def query_controllers():
+    """Slovnik: instance ID USB zarizeni (velkymi pismeny) -> (ID radice, jmeno radice)."""
+    rows = run_powershell(PS_CONTROLLERS, 60, "radice")
+    return {r["device"].upper(): (r["controller"], r["name"]) for r in rows}
+
+
+def query_windows():
+    """Cesty kamer pres huby az k radicum."""
+    return run_powershell(PS_SCRIPT, 300, "cesta pres huby")
 
 
 def query_sdk():
@@ -145,15 +172,21 @@ def verdict(usb_type, kinds):
     )
 
 
-def print_camera(dev, camera):
+def print_camera(dev, camera, controller, hubs):
     title = info(dev, rs.camera_info.name) if dev else "RealSense (SDK ji nevidi)"
     usb_type = info(dev, rs.camera_info.usb_type_descriptor)
     print(f"=== {title} ===")
     print(f"Seriove cislo : {info(dev, rs.camera_info.serial_number)}")
     print(f"Product ID    : {info(dev, rs.camera_info.product_id)}")
     print(f"Firmware      : {info(dev, rs.camera_info.firmware_version)}")
+    print(f"Doporuceny FW : {info(dev, rs.camera_info.recommended_firmware_version)}")
     print(f"Pripojeni     : {info(dev, rs.camera_info.connection_type)}")
     print(f"USB           : {usb_type}")
+    if controller:
+        print(f"Radic         : {controller[1]}")
+        print(f"                {controller[0]}")
+    else:
+        print("Radic         : Windows ho neposkytl")
 
     kinds = []
     if camera:
@@ -164,18 +197,31 @@ def print_camera(dev, camera):
             location = f" [{node['location']}]" if node["location"] else ""
             print(f"  {kind:20} {node['name']}{location}")
             print(f"  {'':20} {node['instance']}")
-    else:
+    elif hubs:
         print("Cesta k radici: Windows ji neposkytl")
-    print(f"Vysledek      : {verdict(usb_type, kinds)}")
+    print(f"Vysledek      : {verdict(usb_type, kinds) if hubs else verdict_fast(usb_type)}")
     print()
 
 
-def main():
-    sys.stdout.reconfigure(errors="replace")
-    cameras = query_windows()
-    devices = query_sdk()
-    print(f"Kamery ve Windows: {len(cameras)}, kamery D400 v SDK: {len(devices)}\n")
+def verdict_fast(usb_type):
+    if usb_type == "n/a" or usb_type.startswith("3"):
+        return verdict(usb_type, [])
+    return f"Kamera bezi jen na USB {usb_type}. Pricinu v ceste pres huby ukaze --hubs."
 
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--hubs", action="store_true", help="vypsat celou cestu pres huby (pomale)")
+    args = p.parse_args()
+    sys.stdout.reconfigure(errors="replace")
+
+    devices = query_sdk()
+    controllers = query_controllers()
+    cameras = query_windows() if args.hubs else []
+    print(f"Kamery D400 v SDK: {len(devices)}" + (f", kamery ve Windows: {len(cameras)}" if args.hubs else ""))
+    print()
+
+    used = {}
     unmatched = list(cameras)
     for dev in devices:
         key = interface_key(dev)
@@ -185,9 +231,21 @@ def main():
         )
         if camera:
             unmatched.remove(camera)
-        print_camera(dev, camera)
+        controller = controllers.get(key) if key else None
+        if controller:
+            used.setdefault(controller[0], []).append(info(dev, rs.camera_info.serial_number))
+        print_camera(dev, camera, controller, args.hubs)
     for camera in unmatched:
-        print_camera(None, camera)
+        print_camera(None, camera, None, args.hubs)
+
+    for serials in used.values():
+        if len(serials) > 1:
+            print(f"Pozor: kamery {', '.join(serials)} jsou na stejnem USB radici a deli se o jeho propustnost.")
+    if len(devices) > 1 and len(used) == len(devices):
+        print("Kazda kamera je na vlastnim USB radici.")
+    firmwares = {info(d, rs.camera_info.firmware_version) for d in devices}
+    if len(firmwares) > 1:
+        print(f"Pozor: kamery maji ruzny firmware ({', '.join(sorted(firmwares))}).")
 
     if not cameras and not devices:
         print("Kamera nenalezena. Zkontroluj kabel, napajeni a to, ze je zapnuty USB rezim.")
