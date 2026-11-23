@@ -18,9 +18,10 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 
 ### K1 – Kamera se otevře
 Začínáme s jednou D457, druhá se přidá později.
-- [ ] `tools/usb_diagnose.py`: kamera vidět, na USB 3
-- [ ] `tools/ir_stream_test.py`: profily IR (Y8 / Y16, rozlišení, FPS), FW, tovární kalibrace a IR levá + pravá 1280×800 1 min bez ztracených snímků. Výstup v `captures/<čas>_ir_stream_test/`
-- [ ] Později: druhá D457 současně s první, každá ideálně na jiném USB řadiči
+- [ ] `tools/usb_diagnose.py`: kamera vidět, na USB 3 (po opravě timeoutu znovu)
+- [x] `tools/ir_stream_test.py` pro 341522302751: OK, viz LOG.md. Profily IR (Y8 / Y16, rozlišení, FPS), FW, tovární kalibrace a IR levá + pravá 1280×800 1 min bez ztracených snímků. Výstup v `captures/<čas>_ir_stream_test/`
+- [ ] `tools/ir_stream_test.py --serial <druhá>` pro druhou D457
+- [ ] Později: obě D457 současně, každá ideálně na jiném USB řadiči
 
 **Hotovo když:** kamera jde otevřít podle sériového čísla a dává oba IR streamy bez ztrát.
 

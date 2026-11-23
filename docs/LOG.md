@@ -17,6 +17,15 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-11-23 – K1 – IR stream jedné kamery
+- Sestava: notebook, obě D457 připojené, test na první nalezené. Y8 1280×800 @ 30, emitor zap., 60 s
+- Data: `captures/20261123_165657_ir_stream_test/` (zatím jen na notebooku)
+- Očekávání: 0 ztracených snímků
+- Výsledek: kamera 341522302751, USB 3.2. 1801 párů / ~1800 očekávaných, 30,01 FPS, ztráty ir1 0, ir2 0, neúplné sady 0, timeouty 0. Základna L–P 95,06 mm, posun časů L/P 0,0 ms (snímky L a P jsou synchronní).
+- Hodnocení: splněno pro tuto kameru.
+- Problém: `usb_diagnose.py` na notebooku s oběma kamerami spadl na timeout 120 s. Opraveno (hromadný dotaz na Windows, při chybě se vypíše aspoň SDK), na serveru doběhne za ~10 s, na notebooku neověřeno.
+- Další krok: znovu `usb_diagnose.py`, test druhé kamery podle sériového čísla, pak K2.
+
 ## 2026-11-23 – K0 – git a prostředí
 - Git: v repozitáři jen kód a dokumentace, data (`captures/`, `calib/`, `test_object/`, `media/`, modely) vyloučená v `.gitignore`.
 - `environment.yml` (conda `beton`): Python 3.12, pyrealsense2 2.59.1, numpy 2.5.4, opencv 5.0.0. Na serveru vytvořeno a ověřeno (importy OK). `requirements.txt` zrušen.
