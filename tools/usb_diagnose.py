@@ -23,7 +23,15 @@ function Prop($id, $key) { (Get-PnpDeviceProperty -InstanceId $id -KeyName $key)
 $interfaces = @(Get-PnpDevice -PresentOnly | Where-Object {
     $_.InstanceId -like 'USB\VID_8086*' -and $_.FriendlyName -match 'RealSense'
 })
-$usbDevices = @(Get-PnpDevice -PresentOnly -Class USB)
+# Kompatibilni ID vsech USB zarizeni jednim dotazem; po jednom to na pocitaci s mnoha zarizenimi trva minuty.
+$usbCompatible = @{}
+$usbIds = @(Get-PnpDevice -PresentOnly -Class USB | ForEach-Object { $_.InstanceId })
+if ($usbIds.Count) {
+    foreach ($p in @(Get-PnpDeviceProperty -InstanceId $usbIds -KeyName 'DEVPKEY_Device_CompatibleIds')) {
+        $usbCompatible[$p.InstanceId] = (@($p.Data) -join ' ')
+    }
+}
+$twinByVid = @{}
 $cameras = @{}
 foreach ($i in $interfaces) {
     $root = Prop $i.InstanceId 'DEVPKEY_Device_Parent'
@@ -39,11 +47,12 @@ $result = foreach ($root in $cameras.Keys) {
         $vid = if ($id -match '^USB\\VID_([0-9A-Fa-f]{4})&PID_') { $Matches[1] } else { $null }
         $superSpeedTwin = $false
         if ($vid -and $vid -ne '8086') {
-            foreach ($u in $usbDevices) {
-                if ($u.InstanceId -like "USB\VID_$vid&*") {
-                    if ((@(Prop $u.InstanceId 'DEVPKEY_Device_CompatibleIds') -join ' ') -match 'USB30_HUB') { $superSpeedTwin = $true }
-                }
+            if (-not $twinByVid.ContainsKey($vid)) {
+                $twinByVid[$vid] = [bool]($usbCompatible.Keys | Where-Object {
+                    $_ -like "USB\VID_$vid&*" -and $usbCompatible[$_] -match 'USB30_HUB'
+                })
             }
+            $superSpeedTwin = $twinByVid[$vid]
         }
         [void]$chain.Add([pscustomobject]@{
             name = [string]$device.FriendlyName
@@ -62,14 +71,20 @@ ConvertTo-Json -InputObject @($result) -Depth 5 -Compress
 
 
 def query_windows():
+    """Cesty kamer k radicum z Windows. Pri chybe vrati [], udaje z SDK se vypisou i tak."""
     encoded = base64.b64encode(PS_SCRIPT.encode("utf-16-le")).decode("ascii")
-    proc = subprocess.run(
-        ["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
-        capture_output=True,
-        timeout=120,
-    )
+    try:
+        proc = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
+            capture_output=True,
+            timeout=120,
+        )
+    except subprocess.TimeoutExpired:
+        print("Dotaz na Windows nedobehl do 120 s, cesta k radici nebude znama.\n", file=sys.stderr)
+        return []
     if proc.returncode != 0:
-        raise RuntimeError(proc.stderr.decode("utf-8", "replace"))
+        print("Dotaz na Windows selhal:", proc.stderr.decode("utf-8", "replace"), file=sys.stderr)
+        return []
     return json.loads(proc.stdout.decode("utf-8-sig") or "[]")
 
 
