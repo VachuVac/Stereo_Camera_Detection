@@ -25,6 +25,7 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 - Hodnocení: splněno pro tuto kameru.
 - Problém: `usb_diagnose.py` na notebooku s oběma kamerami spadl na timeout 120 s. Opraveno (hromadný dotaz na Windows, při chybě se vypíše aspoň SDK), na serveru doběhne za ~10 s, na notebooku neověřeno.
 - Další krok: znovu `usb_diagnose.py`, test druhé kamery podle sériového čísla, pak K2.
+- Doplnění: `usb_diagnose.py` (po první opravě) na notebooku znovu timeout cesty přes huby, ale SDK vidí obě kamery na USB 3.2: 341522302751 FW 5.17.0.10, 342622302764 FW **5.15.1.55**, tedy různý firmware. Skript přepracován: řadič každé kamery jedním rychlým dotazem, cesta přes huby jen s `--hubs`.
 
 ## 2026-11-23 – K0 – git a prostředí
 - Git: v repozitáři jen kód a dokumentace, data (`captures/`, `calib/`, `test_object/`, `media/`, modely) vyloučená v `.gitignore`.
