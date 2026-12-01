@@ -21,11 +21,12 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 - [x] Ověření po aktualizaci: kalibrace a profily beze změny, 0 ztrát
 
 ### K2 – Vzor projektoru je vidět
-- [x] Skript `tools/capture_ir.py`: náhled s ovládáním expozice a emitoru, nebo série emitor × expozice, PNG + `meta.json` podle [DATA.md](DATA.md). Na kameře zatím neověřen.
-- [ ] Snímek emitor **vyp** vs **zap** na betonový objekt a na bílou stěnu, Z ≈ 1 m
-- [ ] Vyhodnotit: kontrast teček (rozdíl zap − vyp), velikost tečky v px, hustota teček, saturace
-- [ ] Najít expozici, kde tečky nejsou saturované a beton bez emitoru je tmavý
+- [x] `tools/capture_ir.py`: náhled a série emitor × expozice, ověřen na kameře
 - [x] Y8 je rektifikovaný (tovární intrinsiky L = P, zkreslení 0)
+- [x] K2a krabice (2026-12-01): vzor viditelný, ~5 400 teček v záběru, optimum ~12 ms při 150 mW, viz LOG.md
+- [ ] Volitelně: laser 360 mW (max.) a scéna se zhasnutým světlem, kolik kontrastu přidá
+- [ ] K2b beton: stejná série na betonovém objektu, určit expozici pro měření
+- [ ] Později: metadata snímků na Windows (skutečná expozice, laser)
 - [ ] Y16 (1280×800 @ 15/25): nerektifikovaný? Až bude potřeba vlastní kalibrace
 
 **Hotovo když:** máme uložený pár, kde je vzor jasně vidět na betonu, a známe nastavení, které to dává.
