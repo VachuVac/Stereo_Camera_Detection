@@ -189,7 +189,7 @@ Nakonec potvrzovací měření nejlepší kombinace s plným počtem opakování
 **Cíl:** podklad pro návrh průmyslové sestavy a seznam toho, co doověřit.
 - **6a:** simulace W49 v geometrii linky (1,5–1,7 m, ~90°, 3 kamery vs. 2 páry, řada pražců na sraz, zakrytí roboty) pro kandidátní kamery a objektivy. Zvážit i hotové průmyslové 3D stereo kamery, pokud je tolerance dovolí. Výsledek: predikce chyby na hmoždinkách a doba měření.
 - **6b (odloženo):** měření reálného pražce W49 s D457, až bude pražec k dispozici. Ústí hmoždinek slouží jako přímá kontrola vypočtených poloh.
-- **6c:** seznam doověření na průmyslovém hardwaru: zkreslení širokoúhlých objektivů, výkon projektorů na denním světle, vibrace rámu, teplota, prach, hardwarový trigger kamer, doznívání posunu.
+- **6c:** seznam doověření na průmyslovém hardwaru: zkreslení širokoúhlých objektivů, výkon projektorů na denním světle (K2a: okolní světlo v laboratoři ubírá kontrast vzoru ~2×; zvážit úzkopásmový filtr a pulzní projektor s krátkou expozicí), vibrace rámu, teplota, prach, hardwarový trigger kamer, doznívání posunu.
 
 **Výstup:** doporučené uspořádání, kamery, objektivy, projekce a odhad přesnosti a rychlosti s nejistotou.
 

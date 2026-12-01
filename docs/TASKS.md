@@ -24,7 +24,7 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 - [x] `tools/capture_ir.py`: náhled a série emitor × expozice, ověřen na kameře
 - [x] Y8 je rektifikovaný (tovární intrinsiky L = P, zkreslení 0)
 - [x] K2a krabice (2026-12-01): vzor viditelný, ~5 400 teček v záběru, optimum ~12 ms při 150 mW, viz LOG.md
-- [ ] Volitelně: laser 360 mW (max.) a scéna se zhasnutým světlem, kolik kontrastu přidá
+- [x] Laser 360 mW a zhasnuto: 360 mW dává ~2× kontrast, okolní světlo ho ~2× ubírá. Pracovní nastavení 360 mW, 6–8 ms
 - [ ] K2b beton: stejná série na betonovém objektu, určit expozici pro měření
 - [ ] Později: metadata snímků na Windows (skutečná expozice, laser)
 - [ ] Y16 (1280×800 @ 15/25): nerektifikovaný? Až bude potřeba vlastní kalibrace

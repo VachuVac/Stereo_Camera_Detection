@@ -17,6 +17,26 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-01 – K2a – výkon laseru a okolní světlo
+- Sestava: stejná scéna i kamera jako série `140239` (krabice, Z ≈ 1 m), nic se nehýbalo.
+- Data: `captures/20261201_140636_laser360/` (laser 360 mW, rozsvíceno), `captures/20261201_140728_zhasnuto/` (laser 150 mW, zhasnuto).
+- Výsledek (výška tečky = medián jasu tečky nad okolím, σ = časový šum ze 3 snímků):
+
+  | podmínky | exp. [ms] | jas bez emitoru | výška tečky | výška / σ | max. px |
+  |---|---|---|---|---|---|
+  | rozsvíceno, 150 mW | 12 | 71 | 80 | 160 | 251 |
+  | rozsvíceno, **360 mW** | 4 | 34 | 66 | 197 | 237 |
+  | rozsvíceno, **360 mW** | **8** | 52 | **116** | **243** | 255 |
+  | rozsvíceno, 360 mW | 12 | 71 | 115 | 213 | 255 |
+  | zhasnuto, 150 mW | 12 | 23 | 85 | 292 | 243 |
+  | zhasnuto, 150 mW | 24 | 31 | 144 | 356 | 255 |
+
+  - Laser 360 mW dává při stejné expozici ~2× vyšší tečky. Stejného kontrastu jako 150 mW / 12 ms dosáhne už za 4 ms, nejlepší kontrast při rozsvícení je 360 mW / 8 ms.
+  - Zhasnuto: jas bez emitoru klesne ~3× (12 ms: 71 → 23), tečky lze exponovat déle bez saturace a poměr k šumu je ~2× lepší než při rozsvícení.
+  - Černá matná krabice zůstává slabá ve všech variantách (výška ~15–30, bílá ~100–150): limituje odrazivost povrchu, ne nastavení.
+- Hodnocení: okolní světlo ubírá kontrast vzoru zhruba na polovinu, silnější projektor a kratší expozice to vrací. **Pro linku (denní světlo v hale):** vyšší výkon projektoru + krátká expozice, případně úzkopásmový filtr na vlnovou délku projektoru. Doplnit do seznamu pro fázi 6.
+- Nastavení pro další práci (rozsvícená laboratoř): **laser 360 mW, expozice ~6–8 ms**, na betonu ověřit v K2b.
+
 ## 2026-12-01 – K2a – vzor projektoru na krabici, emitor × expozice
 - Sestava: kamera 341522302751, FW 5.17.3.10, Y8 1280×800 @ 30, gain 16, laser 150 mW, ruční expozice. Scéna: bílá krabice s potiskem a černá krabice (Jetson) u zdi, Z ≈ 1 m, rozsvíceno.
 - Data: `captures/20261201_135819_nahled/` (3 páry 5,7 / 8 / 11,3 ms, emitor zap.), `captures/20261201_140239_emitor_zap_vyp/` (emitor vyp./zap. × 1–33 ms × 3 páry). `capture_ir.py` na kameře poprvé, funguje (náhled i série).
