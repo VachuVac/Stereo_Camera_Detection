@@ -34,7 +34,7 @@ Stav k 2026-12-01. Podrobnosti a data ke každému bodu jsou v [LOG.md](LOG.md),
 - Segmentace a fit: `tools/experimental/fit_stl.py` (pomalý, ~1 min na počáteční natočení).
 
 ## Důsledky pro linku (pro fázi 6)
-- Denní světlo v hale: silný projektor, krátká expozice, případně úzkopásmový filtr na vlnovou délku projektoru.
+- Okolní světlo: v laboratoři ubírá kontrast vzoru ~2×. V hale má být podle uživatele spíš méně světla, tedy laboratoř je spíš horší případ. Ověřit na místě; kdyby bylo světla víc, pomůže silný projektor, krátká expozice, úzkopásmový filtr.
 - Uspořádání kamer musí zajistit pohled na víc ploch pražce, ne jen na horní plochu.
 
 ## Otevřené

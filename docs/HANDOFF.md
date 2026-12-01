@@ -98,4 +98,4 @@ Výsledky zpracování jsou v `results/` uvnitř složek. V `meta.json` je u ka�
 - Latence od zastavení pražce k poloze (PLAN.md, oddíl 7).
 - Absolutní přesnost robotů a kalibrace kamera–robot u dodavatele.
 - Reálný pražec W49 pro fázi 6b.
-- Poznámka v PLAN.md fázi 6c (okolní světlo, filtr, pulzní projektor) byla doplněna agentem bez výslovného schválení; uživatel může vrátit.
+- Okolní světlo v hale: podle uživatele spíš méně než v laboratoři; poznámka v PLAN.md fázi 6c schválena jako poznámka, ověřit na místě.
