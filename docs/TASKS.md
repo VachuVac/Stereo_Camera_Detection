@@ -16,21 +16,16 @@ Kód se synchronizuje přes git mezi serverem a snímacím zařízením (noteboo
 
 Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci a základnu ~95 mm. Externí pár ze dvou D457 až v dalším kroku.
 
-### K1 – Kamera se otevře
-Začínáme s jednou D457, druhá se přidá později.
-- [ ] `tools/usb_diagnose.py`: kamera vidět, na USB 3 (po opravě timeoutu znovu)
-- [x] `tools/ir_stream_test.py` pro 341522302751: OK, viz LOG.md. Profily IR (Y8 / Y16, rozlišení, FPS), FW, tovární kalibrace a IR levá + pravá 1280×800 1 min bez ztracených snímků. Výstup v `captures/<čas>_ir_stream_test/`
-- [ ] `tools/ir_stream_test.py --serial <druhá>` pro druhou D457
-- [ ] Později: obě D457 současně, každá ideálně na jiném USB řadiči
-
-**Hotovo když:** kamera jde otevřít podle sériového čísla a dává oba IR streamy bez ztrát.
+### K1 – Kamery se otevřou ✔ (2026-12-01, viz LOG.md)
+- [ ] Firmware sjednotit? 341522302751 má 5.17.0.10, 342622302764 má 5.15.1.55. Rozhodnutí uživatele.
 
 ### K2 – Vzor projektoru je vidět
 - [ ] Skript `tools/capture_ir.py`: pro zvolenou kameru (serial) nasnímá N párů IR levá/pravá, ruční expozice a gain, emitor zap/vyp, uloží PNG + `meta.json` podle [DATA.md](DATA.md). Vychází ze `stream_usb3.py --mode dual-ir`.
 - [ ] Snímek emitor **vyp** vs **zap** na betonový objekt a na bílou stěnu, Z ≈ 1 m
 - [ ] Vyhodnotit: kontrast teček (rozdíl zap − vyp), velikost tečky v px, hustota teček, saturace
 - [ ] Najít expozici, kde tečky nejsou saturované a beton bez emitoru je tmavý
-- [ ] Ověřit, zda Y8 je rektifikovaný (stejné řádky v L a P) a co dává Y16
+- [x] Y8 je rektifikovaný (tovární intrinsiky L = P, zkreslení 0)
+- [ ] Y16 (1280×800 @ 15/25): nerektifikovaný? Až bude potřeba vlastní kalibrace
 
 **Hotovo když:** máme uložený pár, kde je vzor jasně vidět na betonu, a známe nastavení, které to dává.
 

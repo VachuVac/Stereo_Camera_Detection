@@ -17,6 +17,21 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-01 – K1 – obě kamery, režimy IR
+- Sestava: notebook (DESKTOP-CNQH821), obě D457 připojené, každá na vlastním USB řadiči (AMD USB 3.10, různá PCI zařízení), obě USB 3.2. Y8 1280×800 @ 30, emitor zap. (laser 150), autoexpozice, 60 s, kamera namířená volně do místnosti.
+- Data: `captures/20261201_121423_ir_stream_test/` (342622302764), `captures/20261201_121617_ir_stream_test/` (341522302751), starší pokusy z 2026-11-23 ve stejném tvaru (`..._170133_...` je bez report.json, běh přerušen).
+- Výsledek:
+  - obě kamery 1801 / ~1800 párů, 30,01 FPS, 0 ztracených snímků, posun časů L/P 0,0 ms; základna 95,02 mm (…764) a 95,06 mm (…751),
+  - firmware různý: …751 5.17.0.10, …764 5.15.1.55; SDK doporučený FW neuvádí,
+  - IR profily (obě stejné): Y8 1280×800 @ 15/30, Y8 1280×720 @ 5/15/30, Y8 848×480 až 90 FPS; Y16 jen 1280×800 a 640×400 @ 15/25,
+  - **Y8 je továrně rektifikovaný:** intrinsiky L a P shodné, zkreslení 0, rotace L→P jednotková, posun jen v X. Y16 (nerektifikovaný, kalibrační) zatím netestován,
+  - fx = 655,66 px pro 1280×800 → GSD 1,53 mm/px na Z = 1 m (plán počítal s fx ≈ 640–675),
+  - autoexpozice v místnosti dojela na 33 ms (maximum pro 30 FPS), gain 16; blízké plochy saturované 0,7–5,6 % pixelů,
+  - vzor projektoru je vidět, výrazně na blízkých plochách, slabě na stěnách v dálce,
+  - teploty (ASIC, projektor) kamera přes SDK neposkytla.
+- Hodnocení: K1 splněno pro obě kamery.
+- Další krok: K2 s ruční expozicí na betonu, Z ≈ 1 m.
+
 ## 2026-11-23 – K1 – IR stream jedné kamery
 - Sestava: notebook, obě D457 připojené, test na první nalezené. Y8 1280×800 @ 30, emitor zap., 60 s
 - Data: `captures/20261123_165657_ir_stream_test/` (zatím jen na notebooku)
