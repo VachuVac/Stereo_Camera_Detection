@@ -17,6 +17,25 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-01 – K2b – vzor projektoru na betonu
+- Sestava: kamera 341522302751, Y8 1280×800 @ 30, gain 16, **laser 360 mW**, rozsvíceno. Malý kus betonu (stejný materiál jako testovací objekt) stojí před zdí, v obraze ~50 × 150 px (x 650–700, y 450–600), tj. ~4 × 11 cm čelní plochy. Podle 3D bodů je v Z ≈ 0,73 m (ne 1 m).
+- Data: `captures/20261201_141738_beton_nahled/` (6 párů 5,7–32 ms), `captures/20261201_141833_beton_emitor/` (emitor vyp./zap. × 2–33 ms × 3).
+- Výsledek (levý IR, oblast betonu vs. světlá zeď vedle):
+
+  | exp. [ms] | beton: jas bez emitoru | beton: výška tečky | beton: výška / σ | beton: saturované tečky | zeď: výška tečky | zeď: saturované tečky |
+  |---|---|---|---|---|---|---|
+  | 4 | 27 | 48 | 191 | 0 | 90 | 0 |
+  | 8 | 38 | 90 | 228 | 0 | 124 | 1 |
+  | **12** | 49 | **124** | **278** | 0 | 103 | 23 |
+  | 16 | 61 | 133 | 256 | 0 | 70 | 148 |
+  | 24 | 83 | 120 | 206 | 0 | 24 | 360 |
+  | 33 | 108 | 93 | 149 | 21 | 13 | 395 |
+
+  - Beton odráží méně než světlá zeď (výška tečky při 8 ms 90 vs. 124), ale výrazně víc než černá krabice. Tečky na betonu se saturují až při 33 ms, zeď už od 8–12 ms. Souhlasí s náhledem uživatele (beton červený až ~32 ms, okolí od ~22 ms).
+  - 3D (`dots3d.py`, páry 36–38 = 12 ms): na betonu spárováno všech 24 teček, Z = 733 mm. Čelní plocha: rovina RMS **1,6–1,7 mm**. Opakovatelnost mezi 3 snímky: disparita σ 0,02 px (~0,2 mm), tedy RMS je systematická (povrch betonu, posun středu tečky), ne šum.
+- Hodnocení: vzor na betonu je dobře vidět. **Pro beton v rozsvícené laboratoři: 360 mW, 12 ms** (optimum poměru k šumu). Když jsou v záběru světlé plochy, které nesmí saturovat, 8 ms.
+- Poznámka: kus je malý (24 teček), na rozložení chyby po ploše nestačí; to až na testovacím objektu.
+
 ## 2026-12-01 – K3 – první 3D body vzoru (`tools/dots3d.py`)
 - Data: `captures/20261201_140636_laser360/`, páry 15–17 (laser 360 mW, 8 ms, krabice u zdi). Výstup v `results/dots3d_015.*`.
 - Metoda: tečky = lokální maxima jasu nad mediánem okolí 9×9, střed váženým průměrem 5×5; párování po řádcích (Y8 rektifikovaný), disparita 15–156 px (Z 0,4–4 m), výběr NCC okolí, kontrola L→P i P→L; Z = f·B/d.
