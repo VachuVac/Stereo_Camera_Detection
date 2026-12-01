@@ -1,0 +1,201 @@
+"""EXPERIMENTALNI: fit STL modelu na 3D body vzoru z jednoho IR paru (prvni pokus, 2026-12-01).
+
+Postup:
+  1. 3D body vzoru jako v tools/dots3d.py (tecky, parovani NCC 23 px, zpresneni 41 px, triangulace),
+  2. pozadi = nejvetsi rovina (zed nebo podlaha), objekt = body aspon --min-offset mm pred ni
+     uvnitr --bbox v obraze, izolovane body pryc,
+  3. model: body na povrchu STL (plosne vazene) s normalami,
+  4. ICP bod-rovina s orezem rezidui 80 -> 40 -> 20 -> 10 -> 5 mm, jen plochy modelu natocene ke kamere,
+     4 pocatecni natoceni (objekt je symetricky pri otoceni o 180 st), vybere se nejvic inlieru.
+Vystup: <slozka>/results/fit_<index>.json a fit_<index>.png (hrany modelu promitnute do leveho IR).
+
+Znamy limit: kdyz kamera vidi jen jednu rovnou plochu, posun v jeji rovine a natoceni kolem normaly
+nejsou urcene (viz docs/LOG.md 2026-12-01). Nejblizsi body se hledaji hrubou silou, ~1 min na start.
+
+Spusteni:
+  python tools/experimental/fit_stl.py captures/20261201_144146_prazec --index 7 --bbox 200,300,1110,560
+"""
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import dots3d as D  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+TRIMS = (80, 40, 20, 10, 5)
+
+
+def parse_args():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("folder", type=Path)
+    p.add_argument("--index", type=int, default=0)
+    p.add_argument("--model", type=Path, default=ROOT / "test_object" / "test_object_model.stl")
+    p.add_argument("--bbox", default="0,0,99999,99999", help="x0,y0,x1,y1 oblast objektu v levem IR")
+    p.add_argument("--min-offset", type=float, default=30, help="mm pred rovinou pozadi, vychozi: %(default)s")
+    p.add_argument("--samples", type=int, default=40000, help="bodu na povrchu modelu")
+    p.add_argument("--up", default="0,-1,0", help="priblizny smer 'nahoru' objektu v kamere, vychozi: %(default)s")
+    return p.parse_args()
+
+
+def load_stl(path):
+    with open(path, "rb") as f:
+        f.read(80)
+        n = int(np.frombuffer(f.read(4), "<u4")[0])
+        dt = np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")])
+        return np.frombuffer(f.read(n * dt.itemsize), dt)["v"].astype(np.float64)
+
+
+def sample_surface(tri, count, seed=0):
+    e1, e2 = tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]
+    cross = np.cross(e1, e2)
+    area = np.linalg.norm(cross, axis=1) / 2
+    rng = np.random.default_rng(seed)
+    pick = rng.choice(len(tri), count, p=area / area.sum())
+    u, v = rng.random(count), rng.random(count)
+    flip = u + v > 1
+    u[flip], v[flip] = 1 - u[flip], 1 - v[flip]
+    pts = tri[pick, 0] + u[:, None] * e1[pick] + v[:, None] * e2[pick]
+    return pts, cross[pick] / (2 * area[pick][:, None])
+
+
+def nearest(x, y):
+    idx = np.empty(len(x), int)
+    for s in range(0, len(x), 500):
+        idx[s:s + 500] = ((x[s:s + 500, None, :] - y[None, :, :]) ** 2).sum(-1).argmin(1)
+    return idx
+
+
+def icp(points, model, normals, rot, t, iters, trim):
+    """Poloha modelu v kamere: x_cam = rot @ x_model + t. Bod se paruje jen s plochou natocenou ke kamere."""
+    for _ in range(iters):
+        q = (points - t) @ rot
+        j = nearest(q, model)
+        n = normals[j]
+        r = ((q - model[j]) * n).sum(1)
+        facing = ((n @ rot.T) * points).sum(1) < 0
+        w = ((np.abs(r) < trim) & facing).astype(float)
+        a = np.hstack([np.cross(q, n), n]) * w[:, None]
+        x = np.linalg.lstsq(a, -r * w, rcond=None)[0]
+        d_rot = cv2.Rodrigues(x[:3].reshape(3, 1))[0]
+        rot = rot @ d_rot.T
+        t = t - rot @ x[3:]
+        if np.linalg.norm(x) < 1e-6:
+            break
+    q = (points - t) @ rot
+    j = nearest(q, model)
+    r = ((q - model[j]) * normals[j]).sum(1)
+    r[((normals[j] @ rot.T) * points).sum(1) >= 0] = 1e3  # odvracene plochy = neshoda
+    return rot, t, r
+
+
+def sharp_edges(tri, angle_deg=30):
+    nrm = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    nrm /= np.linalg.norm(nrm, axis=1, keepdims=True) + 1e-12
+    edges = {}
+    for i, t3 in enumerate(np.round(tri, 3)):
+        for a, b in ((0, 1), (1, 2), (2, 0)):
+            edges.setdefault(tuple(sorted((tuple(t3[a]), tuple(t3[b])))), []).append(i)
+    limit = np.cos(np.radians(angle_deg))
+    return np.array([e for e, ts in edges.items() if len(ts) == 2 and nrm[ts[0]] @ nrm[ts[1]] < limit])
+
+
+def main():
+    args = parse_args()
+    meta = json.loads((args.folder / "meta.json").read_text(encoding="utf-8"))
+    serial, cam = next(iter(meta["cameras"].items()))
+    k = cam["intrinsics"]["ir1"]
+    fx, cx, cy = k["fx"], k["ppx"], k["ppy"]
+    base = abs(cam["extrinsics_ir1_to_ir2"]["translation_m"][0]) * 1000
+    img_l = cv2.imread(str(args.folder / f"{serial}_ir1_{args.index:03d}.png"), cv2.IMREAD_GRAYSCALE)
+    img_r = cv2.imread(str(args.folder / f"{serial}_ir2_{args.index:03d}.png"), cv2.IMREAD_GRAYSCALE)
+
+    t0 = time.perf_counter()
+    left, _ = D.detect_dots(img_l, 8)
+    right, _ = D.detect_dots(img_r, 8)
+    il, ir, _ = D.match(left, right, D.patches(img_l, left), D.patches(img_r, right),
+                        fx * base / 4000, fx * base / 400, 1.0, 0.6)
+    px = left[il]
+    rr = right[ir].copy()
+    rr[:, 0] += D.refine_disparity(img_l, img_r, px, rr, 41)
+    xyz, _ = D.triangulate(px, rr, fx, cx, cy, base)
+
+    n_bg, d_bg, mask_bg = D.ransac_plane(xyz, 8)
+    if n_bg[2] > 0:
+        n_bg, d_bg = -n_bg, -d_bg  # normala pozadi ke kamere
+    x0, y0, x1, y1 = (float(v) for v in args.bbox.split(","))
+    inbox = (px[:, 0] > x0) & (px[:, 0] < x1) & (px[:, 1] > y0) & (px[:, 1] < y1)
+    obj = inbox & (xyz @ n_bg + d_bg > args.min_offset)
+    pts = xyz[obj]
+    dist = np.linalg.norm(pts[:, None] - pts[None], axis=2)
+    np.fill_diagonal(dist, 1e9)
+    pts = pts[np.sort(dist, 1)[:, 5] < 25]
+    print(f"Body: celkem {len(xyz)}, pozadi {mask_bg.sum()}, objekt {obj.sum()} -> po odstraneni izolovanych {len(pts)}")
+
+    tri = load_stl(args.model)
+    model, normals = sample_surface(tri, args.samples)
+
+    c = pts.mean(0)
+    axis_long = np.linalg.svd(pts - c)[2][0]
+    up = np.array([float(v) for v in args.up.split(",")])
+    y_ax = axis_long - up * (axis_long @ up)
+    y_ax /= np.linalg.norm(y_ax)
+    z_ax = up - y_ax * (up @ y_ax)
+    z_ax /= np.linalg.norm(z_ax)
+    x_ax = np.cross(y_ax, z_ax)
+    starts = []
+    for sy in (1, -1):
+        for sx in (1, -1):
+            rot = np.column_stack([x_ax * sx * sy, y_ax * sy, z_ax])
+            rot_f, t_f = rot, c - rot @ model.mean(0)
+            for trim in TRIMS:
+                rot_f, t_f, r = icp(pts, model, normals, rot_f, t_f, 15, trim)
+            inl = np.abs(r) < 5
+            rms = float(np.sqrt((r[inl] ** 2).mean())) if inl.any() else float("nan")
+            starts.append({"sx": sx, "sy": sy, "inliers": float(inl.mean()), "rms": rms, "rot": rot_f, "t": t_f, "r": r})
+            print(f"start sx={sx:+d} sy={sy:+d}: inlieru {inl.mean() * 100:.0f} %, RMS {rms:.2f} mm")
+    best = max(starts, key=lambda s: s["inliers"])
+    rot, t, r = best["rot"], best["t"], best["r"]
+    inl = np.abs(r) < 5
+    q = (pts - t) @ rot
+    elapsed = time.perf_counter() - t0
+
+    out = args.folder / "results"
+    out.mkdir(exist_ok=True)
+    stem = f"fit_{args.index:03d}"
+    report = {
+        "source": {"folder": args.folder.name, "index": args.index, "model": args.model.name},
+        "points": {"object": int(len(pts)), "inliers_5mm": int(inl.sum())},
+        "fit": {"inliers_pct": round(100 * float(inl.mean()), 1), "rms_mm": round(best["rms"], 3),
+                "median_abs_mm": round(float(np.median(np.abs(r))), 3),
+                "rotation_model_to_camera": rot.round(6).tolist(), "translation_mm": t.round(3).tolist()},
+        "coverage_model_mm": {ax: [round(float(v), 1) for v in np.percentile(q[inl, i], [1, 99])]
+                              for i, ax in enumerate("xyz")},
+        "starts": [{k_: s[k_] for k_ in ("sx", "sy", "inliers", "rms")} for s in starts],
+        "time_s": round(elapsed, 1),
+    }
+    (out / f"{stem}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+
+    view = cv2.cvtColor(img_l, cv2.COLOR_GRAY2BGR)
+    kmat = np.array([[fx, 0, cx], [0, k["fy"], cy], [0, 0, 1]])
+    edges = sharp_edges(tri).reshape(-1, 3) @ rot.T + t
+    uv = edges @ kmat.T
+    uv = uv[:, :2] / uv[:, 2:3]
+    for p_, q_ in uv.reshape(-1, 2, 2):
+        cv2.line(view, tuple(np.round(p_).astype(int)), tuple(np.round(q_).astype(int)), (0, 255, 0), 1, cv2.LINE_AA)
+    cv2.imwrite(str(out / f"{stem}.png"), view)
+
+    cov = report["coverage_model_mm"]
+    print(f"Nejlepsi: inlieru {report['fit']['inliers_pct']} %, RMS {report['fit']['rms_mm']} mm")
+    print(f"Pokryti modelu body (1.-99. percentil): x {cov['x']}, y {cov['y']}, z {cov['z']} mm")
+    print(f"Cas {elapsed:.0f} s, ulozeno {out / stem}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

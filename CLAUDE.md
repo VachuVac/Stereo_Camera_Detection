@@ -3,7 +3,7 @@
 Projekt: poloha betonového pražce z IR stereo snímků D457 fitem 3D modelu. Kontext a cíle jsou v [docs/PLAN.md](docs/PLAN.md), aktuální práce v [docs/TASKS.md](docs/TASKS.md).
 
 ## Na začátku sezení
-1. Přečíst `docs/SHRNUTI.md` (co víme), `docs/TASKS.md` (co se právě dělá) a horní záznamy `docs/LOG.md`.
+1. Přečíst `docs/HANDOFF.md` (stav a další krok), `docs/SHRNUTI.md` (co víme), `docs/TASKS.md` (co se právě dělá) a horní záznamy `docs/LOG.md`.
 2. `docs/PLAN.md` číst jen v části, které se úkol týká.
 
 ## Dva počítače

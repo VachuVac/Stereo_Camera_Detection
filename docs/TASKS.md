@@ -43,7 +43,8 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 ### Fit modelu na testovacím objektu (mimo pořadí plánu)
 - [x] První fit z pohledu na jednu plochu: RMS 0,9 mm, posun v rovině plochy neurčen (viz LOG.md)
 - [ ] Pohled na tři strany (velká plocha, dlouhý bok, čelo), kamera šikmo nad rohem
-- [ ] Segmentaci a fit převést ze zkušebních skriptů do `tools/`
+- [x] Segmentace a fit v `tools/experimental/fit_stl.py` (ověřeno, stejné výsledky)
+- [ ] Zrychlit fit (~1 min na start) a převést do `tools/`
 
 ## Potom (neřešit teď)
 - Externí pár ze dvou D457 + ChArUco kalibrace (fáze 2)

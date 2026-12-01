@@ -31,7 +31,7 @@ Stav k 2026-12-01. Podrobnosti a data ke každému bodu jsou v [LOG.md](LOG.md),
 - **Z jedné rovné plochy nelze určit posun v její rovině ani natočení kolem její normály** (model po ploše klouže, podélně ~±25 mm) a objekt je symetrický při otočení o 180°.
 - Je nutné vidět víc stran objektu (velká plocha + bok + čelo), nebo použít hrany, nebo referenční značky. U W49 pomohou skloněné boky a zkosení.
 - Fit musí přiřazovat body jen k plochám modelu natočeným ke kameře, jinak se body „nalepí“ na odvrácené plochy.
-- Segmentace a fit jsou zatím pomocné skripty mimo `tools/`.
+- Segmentace a fit: `tools/experimental/fit_stl.py` (pomalý, ~1 min na počáteční natočení).
 
 ## Důsledky pro linku (pro fázi 6)
 - Denní světlo v hale: silný projektor, krátká expozice, případně úzkopásmový filtr na vlnovou délku projektoru.
