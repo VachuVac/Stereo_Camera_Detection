@@ -17,7 +17,8 @@ Kód se synchronizuje přes git mezi serverem a snímacím zařízením (noteboo
 Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci a základnu ~95 mm. Externí pár ze dvou D457 až v dalším kroku.
 
 ### K1 – Kamery se otevřou ✔ (2026-12-01, viz LOG.md)
-- [ ] Firmware sjednotit? 341522302751 má 5.17.0.10, 342622302764 má 5.15.1.55. Rozhodnutí uživatele.
+- [x] Firmware obou kamer 5.17.3.10
+- [ ] Ověření po aktualizaci: `usb_diagnose.py` + `ir_stream_test.py --seconds 20` na obou, kalibrace beze změny
 
 ### K2 – Vzor projektoru je vidět
 - [x] Skript `tools/capture_ir.py`: náhled s ovládáním expozice a emitoru, nebo série emitor × expozice, PNG + `meta.json` podle [DATA.md](DATA.md). Na kameře zatím neověřen.

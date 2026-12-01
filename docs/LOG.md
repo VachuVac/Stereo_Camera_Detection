@@ -17,6 +17,10 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-01 – K1 – aktualizace firmwaru
+- Obě D457 aktualizovány na FW **5.17.3.10** přes RealSense Viewer 2.59.2. Důvod: SDK 2.59.1 pro D455 USB (tak se D457 v USB režimu hlásí) vyžaduje 5.17.3.10 nebo novější; předtím 5.17.0.10 (…751) a 5.15.1.55 (…764).
+- Ověření po aktualizaci: čeká se na `usb_diagnose.py` a 20 s `ir_stream_test.py` na obou kamerách (ztráty, IR profily, kalibrace proti předchozím hodnotám).
+
 ## 2026-12-01 – K1 – obě kamery, režimy IR
 - Sestava: notebook (DESKTOP-CNQH821), obě D457 připojené, každá na vlastním USB řadiči (AMD USB 3.10, různá PCI zařízení), obě USB 3.2. Y8 1280×800 @ 30, emitor zap. (laser 150), autoexpozice, 60 s, kamera namířená volně do místnosti.
 - Data: `captures/20261201_121423_ir_stream_test/` (342622302764), `captures/20261201_121617_ir_stream_test/` (341522302751), starší pokusy z 2026-11-23 ve stejném tvaru (`..._170133_...` je bez report.json, běh přerušen).
