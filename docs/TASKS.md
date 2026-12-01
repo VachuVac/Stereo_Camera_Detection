@@ -18,7 +18,7 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 
 ### K1 – Kamery se otevřou ✔ (2026-12-01, viz LOG.md)
 - [x] Firmware obou kamer 5.17.3.10
-- [ ] Ověření po aktualizaci: `usb_diagnose.py` + `ir_stream_test.py --seconds 20` na obou, kalibrace beze změny
+- [x] Ověření po aktualizaci: kalibrace a profily beze změny, 0 ztrát
 
 ### K2 – Vzor projektoru je vidět
 - [x] Skript `tools/capture_ir.py`: náhled s ovládáním expozice a emitoru, nebo série emitor × expozice, PNG + `meta.json` podle [DATA.md](DATA.md). Na kameře zatím neověřen.

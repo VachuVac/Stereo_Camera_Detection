@@ -19,7 +19,13 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ## 2026-12-01 – K1 – aktualizace firmwaru
 - Obě D457 aktualizovány na FW **5.17.3.10** přes RealSense Viewer 2.59.2. Důvod: SDK 2.59.1 pro D455 USB (tak se D457 v USB režimu hlásí) vyžaduje 5.17.3.10 nebo novější; předtím 5.17.0.10 (…751) a 5.15.1.55 (…764).
-- Ověření po aktualizaci: čeká se na `usb_diagnose.py` a 20 s `ir_stream_test.py` na obou kamerách (ztráty, IR profily, kalibrace proti předchozím hodnotám).
+- Ověření po aktualizaci (data: `captures/20261201_134029_ir_stream_test/` (…751), `captures/20261201_134054_ir_stream_test/` (…764), stejné běhy i v `…133722…` a `…133747…`):
+  - obě FW 5.17.3.10, USB 3.2, každá na vlastním řadiči,
+  - 20 s: 601 / ~600 párů, 30,04 FPS, 0 ztrát, posun L/P 0,0 ms,
+  - intrinsiky L/P a extrinsika L→P **bit po bitu shodné** s hodnotami před aktualizací, seznam IR profilů Y8/Y16 shodný,
+  - snímky stejné scény mají stejný jas a saturaci jako před aktualizací.
+  - Pozor: při zapnuté autoexpozici `get_option(exposure)` nevrací skutečnou expozici (před aktualizací 33 000 µs, po ní 8 500 µs při stejném jasu obrazu). Skutečnou expozici brát z metadat snímku, nebo snímat s ruční expozicí (`capture_ir.py` to tak dělá).
+- Hodnocení: aktualizace v pořádku, K1 uzavřeno.
 
 ## 2026-12-01 – K1 – obě kamery, režimy IR
 - Sestava: notebook (DESKTOP-CNQH821), obě D457 připojené, každá na vlastním USB řadiči (AMD USB 3.10, různá PCI zařízení), obě USB 3.2. Y8 1280×800 @ 30, emitor zap. (laser 150), autoexpozice, 60 s, kamera namířená volně do místnosti.
