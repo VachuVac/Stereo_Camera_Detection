@@ -17,6 +17,30 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-01 – K2a – vzor projektoru na krabici, emitor × expozice
+- Sestava: kamera 341522302751, FW 5.17.3.10, Y8 1280×800 @ 30, gain 16, laser 150 mW, ruční expozice. Scéna: bílá krabice s potiskem a černá krabice (Jetson) u zdi, Z ≈ 1 m, rozsvíceno.
+- Data: `captures/20261201_135819_nahled/` (3 páry 5,7 / 8 / 11,3 ms, emitor zap.), `captures/20261201_140239_emitor_zap_vyp/` (emitor vyp./zap. × 1–33 ms × 3 páry). `capture_ir.py` na kameře poprvé, funguje (náhled i série).
+- Očekávání: vzor viditelný, optimum expozice před saturací teček.
+- Výsledek (levý IR, „výška tečky“ = jas tečky nad mediánem okolí 9×9 px):
+
+  | exp. [ms] | teček v obraze | výška tečky (medián) | časový šum σ | max. px |
+  |---|---|---|---|---|
+  | 1 | 2 001 | 10 | 0,15 | 53 |
+  | 4 | 5 397 | 29 | 0,28 | 183 |
+  | 8 | 5 401 | 57 | 0,41 | 239 |
+  | **12** | **5 400** | **80** | 0,50 | 251 |
+  | 16 | 5 489 | 85 | 0,56 | 255 |
+  | 24 | 6 749 | 64 | 0,61 | 255 |
+  | 33 | 9 491 | 33 | 0,54 | 255 |
+
+  - Teček je v celém záběru ~5 400 (průměrná rozteč ~14 px, na 1 m ≈ 2 cm). Nad 16 ms se tečky saturují: výška klesá a počet „teček“ roste o falešné detekce.
+  - Bez emitoru ~250 „teček“ = textura scény (potisk, hrany), vzor projektoru není vidět → emitor se zapíná/vypíná správně.
+  - Na černé krabici jsou tečky slabé (výška ~10–20 nad pozadím ~20), na bílé ~100. Tmavé a světlé plochy v jednom záběru jsou kompromis.
+  - **Okolní světlo tvoří většinu jasu:** bez emitoru jas roste s expozicí stejně (8 ms: 52 bez emitoru vs. 61 s emitorem). Vzor přidává jen část signálu a zbytek dynamického rozsahu zabírá osvětlení místnosti.
+  - Metadata snímků (skutečná expozice, výkon laseru) na Windows nechodí, nastavení se zapisuje ze `get_option`.
+- Hodnocení: vzor zachycen, optimum pro tuto scénu **~12 ms** (souhlasí s volbou 11,3 ms v náhledu). Pro beton se určí zvlášť (K2b).
+- Další krok: K3 nad páry z 12 ms; volitelně test laseru 360 mW a scény se zhasnutým světlem.
+
 ## 2026-12-01 – K1 – aktualizace firmwaru
 - Obě D457 aktualizovány na FW **5.17.3.10** přes RealSense Viewer 2.59.2. Důvod: SDK 2.59.1 pro D455 USB (tak se D457 v USB režimu hlásí) vyžaduje 5.17.3.10 nebo novější; předtím 5.17.0.10 (…751) a 5.15.1.55 (…764).
 - Ověření po aktualizaci (data: `captures/20261201_134029_ir_stream_test/` (…751), `captures/20261201_134054_ir_stream_test/` (…764), stejné běhy i v `…133722…` a `…133747…`):
