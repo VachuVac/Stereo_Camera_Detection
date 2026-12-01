@@ -1,0 +1,223 @@
+"""3D body vzoru projektoru z jednoho IR paru (levy + pravy) jedne kamery.
+
+Postup:
+  1. tecky vzoru v obou snimcich: jas nad medianem okoli, lokalni maxima, subpixelovy stred,
+  2. parovani po radcich (Y8 je rektifikovany, tecka je v obou snimcich na stejnem y),
+     kandidati v rozsahu disparit, vyber podle NCC okoli, kontrola zleva-doprava i zprava-doleva,
+  3. triangulace: Z = f * B / d, X = (x - cx) * Z / f, Y = (y - cy) * Z / f, v mm v souradnicich leveho IR,
+  4. kontrola: RANSAC rovina na nejvetsi rovne plose ve scene, RMS odchylek bodu od roviny.
+     Pro skutecnou kontrolu presnosti musi byt nejvetsi plochou znama rovna deska.
+
+Zpracovava ulozena data ze serveru, kamera neni potreba.
+Vystup do <slozka>/results/: dots3d_<index>.ply (body), dots3d_<index>.json (cisla), dots3d_<index>.png (nahled).
+
+Spusteni:
+  python tools/dots3d.py captures/20261201_140636_laser360 --index 15
+  python tools/dots3d.py captures/20261201_140636_laser360 --index 15 --zmin 0.5 --zmax 2.5
+"""
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+PATCH = 11  # polovina okna pro NCC, okno 23 x 23 px: obsahuje i sousedni tecky, jejich usporadani je jednoznacne
+
+
+def parse_args():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("folder", type=Path, help="slozka mereni v captures/")
+    p.add_argument("--index", type=int, default=0, help="index paru, vychozi: %(default)s")
+    p.add_argument("--zmin", type=float, default=0.4, help="nejblizsi vzdalenost v m, vychozi: %(default)s")
+    p.add_argument("--zmax", type=float, default=4.0, help="nejvzdalenejsi vzdalenost v m, vychozi: %(default)s")
+    p.add_argument("--min-height", type=float, default=8, help="min. jas tecky nad okolim, vychozi: %(default)s")
+    p.add_argument("--min-ncc", type=float, default=0.6, help="min. podobnost okoli L a P, vychozi: %(default)s")
+    p.add_argument("--row-tol", type=float, default=1.0, help="max. rozdil y v px, vychozi: %(default)s")
+    p.add_argument("--plane-tol", type=float, default=5.0, help="RANSAC prah roviny v mm, vychozi: %(default)s")
+    return p.parse_args()
+
+
+def detect_dots(image, min_height):
+    """Subpixelove stredy tecek (N x 2, x y) a jejich vyska nad okolim."""
+    img = image.astype(np.float32)
+    hp = img - cv2.medianBlur(image, 9).astype(np.float32)
+    peaks = (hp == cv2.dilate(hp, np.ones((5, 5), np.uint8))) & (hp > min_height)
+    peaks[:PATCH + 1, :] = peaks[-PATCH - 1:, :] = False
+    peaks[:, :PATCH + 1] = peaks[:, -PATCH - 1:] = False
+    ys, xs = np.nonzero(peaks)
+    # stred jako vazeny prumer jasu nad okolim v okne 5 x 5
+    w = np.clip(hp, 0, None)
+    offsets = np.arange(-2, 3)
+    sx, sy, sw = np.zeros(len(xs)), np.zeros(len(xs)), np.zeros(len(xs))
+    for dy in offsets:
+        for dx in offsets:
+            v = w[ys + dy, xs + dx]
+            sx += v * dx
+            sy += v * dy
+            sw += v
+    pts = np.column_stack([xs + sx / sw, ys + sy / sw])
+    return pts, hp[ys, xs]
+
+
+def patches(image, pts):
+    """Normalizovana okna kolem bodu pro NCC (N x okno)."""
+    img = image.astype(np.float32)
+    size = 2 * PATCH + 1
+    out = np.empty((len(pts), size * size), np.float32)
+    for i, (x, y) in enumerate(pts):
+        # subpixelovy vyrez, aby NCC nezhorsovalo zaokrouhleni na cele pixely
+        p = cv2.getRectSubPix(img, (size, size), (float(x), float(y))).ravel()
+        p -= p.mean()
+        out[i] = p / (np.linalg.norm(p) + 1e-6)
+    return out
+
+
+def match(left, right, pl, pr, dmin, dmax, row_tol, min_ncc):
+    """Indexy paru (iL, iR) a jejich NCC. Kazdy bod nejvyse v jednom paru."""
+    def best(src, dst, sp, dp, sign):
+        # sign = +1: hledame v pravem pro levy (xR = xL - d), -1 naopak
+        dst_order = np.argsort(dst[:, 1])
+        dst_y = dst[dst_order, 1]
+        res = np.full(len(src), -1)
+        score = np.full(len(src), -1.0)
+        for i, (x, y) in enumerate(src):
+            lo, hi = np.searchsorted(dst_y, [y - row_tol, y + row_tol])
+            cand = dst_order[lo:hi]
+            if not len(cand):
+                continue
+            d = sign * (x - dst[cand, 0])
+            cand = cand[(d >= dmin) & (d <= dmax)]
+            if not len(cand):
+                continue
+            ncc = dp[cand] @ sp[i]
+            k = np.argmax(ncc)
+            res[i], score[i] = cand[k], ncc[k]
+        return res, score
+
+    l2r, s_l2r = best(left, right, pl, pr, +1)
+    r2l, _ = best(right, left, pr, pl, -1)
+
+    il = np.nonzero(l2r >= 0)[0]
+    ok = (r2l[l2r[il]] == il) & (s_l2r[il] >= min_ncc)
+    il = il[ok]
+    return il, l2r[il], s_l2r[il]
+
+
+def triangulate(left, right, fx, cx, cy, baseline_mm):
+    d = left[:, 0] - right[:, 0]
+    z = fx * baseline_mm / d
+    x = (left[:, 0] - cx) * z / fx
+    y = (left[:, 1] - cy) * z / fx
+    return np.column_stack([x, y, z]), d
+
+
+def ransac_plane(xyz, threshold_mm, iterations=500, seed=0):
+    """Rovina s nejvice body do threshold_mm; vrati normalu, d a masku inlieru (n . p + d = 0)."""
+    rng = np.random.default_rng(seed)
+    best_mask = None
+    for _ in range(iterations):
+        a, b, c = xyz[rng.choice(len(xyz), 3, replace=False)]
+        n = np.cross(b - a, c - a)
+        if np.linalg.norm(n) < 1e-9:
+            continue
+        n /= np.linalg.norm(n)
+        mask = np.abs(xyz @ n - n @ a) < threshold_mm
+        if best_mask is None or mask.sum() > best_mask.sum():
+            best_mask = mask
+    # zpresneni nejmensimi ctverci na inlierech
+    pts = xyz[best_mask]
+    centroid = pts.mean(0)
+    n = np.linalg.svd(pts - centroid)[2][2]
+    d = -n @ centroid
+    mask = np.abs(xyz @ n + d) < threshold_mm
+    return n, d, mask
+
+
+def write_ply(path, xyz, values):
+    gray = np.clip(values, 0, 255).astype(np.uint8)
+    with open(path, "w", encoding="ascii") as f:
+        f.write(f"ply\nformat ascii 1.0\nelement vertex {len(xyz)}\n"
+                "property float x\nproperty float y\nproperty float z\n"
+                "property uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n")
+        for (x, y, z), g in zip(xyz, gray):
+            f.write(f"{x:.2f} {y:.2f} {z:.2f} {g} {g} {g}\n")
+
+
+def main():
+    args = parse_args()
+    meta = json.loads((args.folder / "meta.json").read_text(encoding="utf-8"))
+    serial, cam = next(iter(meta["cameras"].items()))
+    k = cam["intrinsics"]["ir1"]
+    if any(cam["intrinsics"]["ir1"][key] != cam["intrinsics"]["ir2"][key] for key in ("fx", "ppx", "ppy")):
+        print("Pozor: intrinsiky L a P se lisi, snimky asi nejsou rektifikovane.", file=sys.stderr)
+    baseline_mm = abs(cam["extrinsics_ir1_to_ir2"]["translation_m"][0]) * 1000
+    fx, cx, cy = k["fx"], k["ppx"], k["ppy"]
+    frame = meta["frames"][args.index]
+
+    img_l = cv2.imread(str(args.folder / f"{serial}_ir1_{args.index:03d}.png"), cv2.IMREAD_GRAYSCALE)
+    img_r = cv2.imread(str(args.folder / f"{serial}_ir2_{args.index:03d}.png"), cv2.IMREAD_GRAYSCALE)
+    dmin, dmax = fx * baseline_mm / (args.zmax * 1000), fx * baseline_mm / (args.zmin * 1000)
+
+    t0 = time.perf_counter()
+    left, h_l = detect_dots(img_l, args.min_height)
+    right, _ = detect_dots(img_r, args.min_height)
+    t1 = time.perf_counter()
+    il, ir, ncc = match(left, right, patches(img_l, left), patches(img_r, right), dmin, dmax, args.row_tol,
+                        args.min_ncc)
+    t2 = time.perf_counter()
+    xyz, disp = triangulate(left[il], right[ir], fx, cx, cy, baseline_mm)
+    t3 = time.perf_counter()
+    dy = left[il, 1] - right[ir, 1]
+
+    n, d, inliers = ransac_plane(xyz, threshold_mm=args.plane_tol)
+    dist = xyz[inliers] @ n + d
+    z_plane = np.median(xyz[inliers, 2])
+    # ocekavany sum hloubky pro chybu disparity 0,1 px: dZ = Z^2 / (f B) * 0,1
+    dz_01 = z_plane ** 2 / (fx * baseline_mm) * 0.1
+
+    out = args.folder / "results"
+    out.mkdir(exist_ok=True)
+    stem = f"dots3d_{args.index:03d}"
+    write_ply(out / f"{stem}.ply", xyz, h_l[il] * 2)
+    view = cv2.cvtColor(img_l, cv2.COLOR_GRAY2BGR)
+    for (x, y), inl in zip(left[il], inliers):
+        cv2.circle(view, (int(round(x)), int(round(y))), 2, (0, 200, 0) if inl else (0, 140, 255), -1)
+    cv2.imwrite(str(out / f"{stem}.png"), view)
+
+    report = {
+        "source": {"folder": args.folder.name, "index": args.index, "serial": serial, "settings": frame["settings"]},
+        "params": {k_: v for k_, v in vars(args).items() if k_ not in ("folder",)},
+        "calibration": {"fx": fx, "cx": cx, "cy": cy, "baseline_mm": baseline_mm},
+        "dots": {"left": len(left), "right": len(right), "matched": int(len(il)),
+                 "ncc_median": round(float(np.median(ncc)), 3),
+                 "row_diff_px": {"median_abs": round(float(np.median(np.abs(dy))), 3),
+                                 "p95_abs": round(float(np.percentile(np.abs(dy), 95)), 3)}},
+        "depth_mm": {"min": round(float(xyz[:, 2].min()), 1), "median": round(float(np.median(xyz[:, 2])), 1),
+                     "max": round(float(xyz[:, 2].max()), 1)},
+        "plane": {"points": int(inliers.sum()), "normal": [round(float(v), 4) for v in n],
+                  "distance_mm": round(float(-d), 1), "z_median_mm": round(float(z_plane), 1),
+                  "rms_mm": round(float(np.sqrt(np.mean(dist ** 2))), 3),
+                  "p95_abs_mm": round(float(np.percentile(np.abs(dist), 95)), 3),
+                  "expected_dz_for_0.1px_mm": round(float(dz_01), 3)},
+        "time_ms": {"detect": round(1000 * (t1 - t0), 1), "match": round(1000 * (t2 - t1), 1),
+                    "triangulate": round(1000 * (t3 - t2), 1)},
+    }
+    (out / f"{stem}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+
+    r = report
+    print(f"Tecky: L {r['dots']['left']}, P {r['dots']['right']}, sparovano {r['dots']['matched']} "
+          f"(NCC median {r['dots']['ncc_median']}, |dy| median {r['dots']['row_diff_px']['median_abs']} px)")
+    print(f"Hloubka: {r['depth_mm']['min']} .. {r['depth_mm']['max']} mm, median {r['depth_mm']['median']} mm")
+    p = r["plane"]
+    print(f"Rovina: {p['points']} bodu v Z ~{p['z_median_mm']} mm, RMS {p['rms_mm']} mm, 95 % do {p['p95_abs_mm']} mm "
+          f"(0,1 px disparity = {p['expected_dz_for_0.1px_mm']} mm)")
+    print(f"Cas: detekce {r['time_ms']['detect']} ms, parovani {r['time_ms']['match']} ms")
+    print("Ulozeno:", out / stem)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

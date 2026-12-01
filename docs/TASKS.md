@@ -32,14 +32,15 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 **Hotovo když:** máme uložený pár, kde je vzor jasně vidět na betonu, a známe nastavení, které to dává.
 
 ### K3 – Jednoduchá 3D rekonstrukce bodů vzoru
-- [ ] Z kamery načíst intrinsiky L/P a extrinsiku L→P (`get_extrinsics_to`), uložit do `calib/<serial>_factory.json`
-- [ ] Detekce teček v obou snímcích (blob / lokální maxima, subpixel)
-- [ ] Párování po epipolárních řádcích (Y8 je rektifikovaný → stejné y) + kontrola korelací okolí
-- [ ] Triangulace → mračno bodů v mm, export `.ply`
-- [ ] Kontrola: bílá rovná stěna / deska → fit roviny, RMS odchylka bodů; porovnat s vestavěnou hloubkou D457 ve stejném snímku
+- [x] Tovární intrinsiky a extrinsika L→P se ukládají do `meta.json` každého měření
+- [x] `tools/dots3d.py`: detekce teček, párování po řádcích (NCC 23 px, kontrola L↔P), triangulace, `.ply`, rovina RANSAC
+- [x] První výsledek na krabici u zdi: 3 540 bodů, šum disparity 0,09 px, rovina zdi RMS 1,9 mm (viz LOG.md)
+- [ ] Rovná deska kolmo na ~1 m + vestavěná hloubka (`capture_ir.py --height 720 --depth`)
+- [ ] Srovnání s vestavěnou hloubkou D457 ve stejném snímku
+- [ ] Odfiltrovat chybná spárování (~2 %)
 - [ ] Alternativa pro husté mračno: SGBM nad stejným párem
 
-**Hotovo když:** body z vlastní triangulace leží na rovině s RMS v řádu jednotek mm na Z ≈ 1 m a sedí s vestavěnou hloubkou.
+**Hotovo když:** body z vlastní triangulace leží na rovné desce s RMS v řádu jednotek mm na Z ≈ 1 m a sedí s vestavěnou hloubkou.
 
 ## Potom (neřešit teď)
 - Externí pár ze dvou D457 + ChArUco kalibrace (fáze 2)

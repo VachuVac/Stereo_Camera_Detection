@@ -17,6 +17,23 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-01 – K3 – první 3D body vzoru (`tools/dots3d.py`)
+- Data: `captures/20261201_140636_laser360/`, páry 15–17 (laser 360 mW, 8 ms, krabice u zdi). Výstup v `results/dots3d_015.*`.
+- Metoda: tečky = lokální maxima jasu nad mediánem okolí 9×9, střed váženým průměrem 5×5; párování po řádcích (Y8 rektifikovaný), disparita 15–156 px (Z 0,4–4 m), výběr NCC okolí, kontrola L→P i P→L; Z = f·B/d.
+- Velikost okna NCC (páry 15 a 16 stejné scény):
+
+  | okno | spárováno | stejná disparita v obou snímcích | šum disparity σ | body Z > 1,1 m (chybné) |
+  |---|---|---|---|---|
+  | 15 px | 3 013 | 95,1 % | 0,064 px | 239 |
+  | **23 px** | 3 838 | 99,5 % | 0,087 px | 79 |
+  | 31 px | 3 861 | 99,7 % | 0,088 px | 79 |
+
+  Okno 15 px obsahuje skoro jen jednu tečku a ty vypadají všechny stejně (u 2/3 párů měl i druhý kandidát NCC > 0,9). Jednoznačné je až uspořádání sousedních teček → okno **23 px**.
+- Výsledek (pár 15, okno 23 px, min. NCC 0,6): L 5 014 / P 5 127 teček, **spárováno 3 540**, rozdíl řádků L–P medián 0,18 px. Hloubky 0,4–1 m odpovídají scéně, ~2 % bodů dál než 1,1 m jsou chybná spárování. Čas v Pythonu: detekce 0,13 s, párování 0,64 s.
+- Rovina (RANSAC 5 mm, boční stěna šikmo, Z ≈ 0,6 m): 1 254 bodů, **RMS 1,9 mm**; časový šum disparity 0,087 px odpovídá jen ~0,5 mm. Odchylky mají pravidelný tvar (střed nad rovinou, kraje pod, ±2–3 mm): buď nerovná zeď, nebo systematika kamery. Nelze rozlišit bez známé rovné desky.
+- Hodnocení: řetězec tečky → páry → 3D body funguje. Přesnost zatím neověřena.
+- Další krok: rovná deska kolmo ke kameře na ~1 m, nasnímat i vestavěnou hloubku (`capture_ir.py --depth`), srovnat rovinnost a hloubku obou metod. Zbavit se chybných spárování (jednoznačnost, kontrola sousedů).
+
 ## 2026-12-01 – K2a – výkon laseru a okolní světlo
 - Sestava: stejná scéna i kamera jako série `140239` (krabice, Z ≈ 1 m), nic se nehýbalo.
 - Data: `captures/20261201_140636_laser360/` (laser 360 mW, rozsvíceno), `captures/20261201_140728_zhasnuto/` (laser 150 mW, zhasnuto).

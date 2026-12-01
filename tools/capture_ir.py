@@ -9,13 +9,14 @@ Dva rezimy:
      q / Esc konec
 2) Automaticka serie: pro kazdy stav emitoru a kazdou expozici N paru.
 
-Vystup podle docs/DATA.md: captures/<cas>_<test>/<serial>_ir1_<index>.png, _ir2_, meta.json.
+Vystup podle docs/DATA.md: captures/<cas>_<test>/<serial>_ir1_<index>.png, _ir2_, (_depth_), meta.json.
 V meta.json je u kazdeho snimku jeho nastaveni, jas a saturace, a tovarni kalibrace kamery.
 
 Spusteni:
   python tools/capture_ir.py --preview --exposure 8000
   python tools/capture_ir.py --test emitor_zap_vyp --emitter off,on --exposure 4000,8000,12000,16000 -n 3
   python tools/capture_ir.py --serial 342622302764 --test beton_z1000 --emitter on --exposure 8000 -n 10
+  python tools/capture_ir.py --test deska --height 720 --depth -n 5    s vestavenou hloubkou D457
 """
 import argparse
 import json
@@ -58,7 +59,9 @@ def parse_args():
     p.add_argument("--exposure", type=int_list, default=[8000], help="us, i seznam: 2000,4000,8000")
     p.add_argument("--gain", type=int, default=16, help="vychozi: %(default)s (minimum)")
     p.add_argument("--emitter", type=emitter_list, default=["on"], help="on, off nebo off,on")
-    p.add_argument("--laser-power", type=int, default=150, help="mW, vychozi: %(default)s")
+    p.add_argument("--laser-power", type=int, default=360, help="mW, 0-360, vychozi: %(default)s (K2a)")
+    p.add_argument("--depth", action="store_true",
+                   help="ukladat i vestavenou hloubku D457 (pro srovnani); hloubka umi max. 1280x720, pouzij --height 720")
     p.add_argument("-n", "--count", type=int, default=3, help="paru na kazde nastaveni")
     p.add_argument("--note", default="", help="poznamka do meta.json (co je ve scene, vzdalenost)")
     return p.parse_args()
@@ -86,11 +89,12 @@ class Session:
                 **camera_info(dev),
                 "format": args.format.upper(), "width": args.width, "height": args.height, "fps": args.fps,
                 **ir_calibration(started),
+                "depth_scale_m": sensor.get_depth_scale() if args.depth else None,
             }},
             "frames": self.frames,
         }
 
-    def save(self, left, right):
+    def save(self, left, right, depth=None):
         index = len(self.frames)
         record = {"index": index, "settings": read_options(self.sensor, IR_OPTIONS),
                   "temperatures": read_options(self.sensor, TEMPERATURES)}
@@ -99,6 +103,11 @@ class Session:
             cv2.imwrite(str(self.folder / f"{self.serial}_{name}_{index:03d}.png"), image)
             record[name] = {"frame_number": frame.get_frame_number(), "timestamp_ms": frame.get_timestamp(),
                             **image_stats(image), "metadata": frame_metadata(frame)}
+        if depth:
+            image = np.asanyarray(depth.get_data())
+            cv2.imwrite(str(self.folder / f"{self.serial}_depth_{index:03d}.png"), image)
+            record["depth"] = {"frame_number": depth.get_frame_number(), "timestamp_ms": depth.get_timestamp(),
+                               "valid_pct": round(100 * float((image > 0).mean()), 2)}
         self.frames.append(record)
         self.write()
         return record
@@ -108,13 +117,14 @@ class Session:
 
 
 def wait_pair(pipe, skip=0):
+    """Levy IR, pravy IR a hloubka (None, kdyz neni zapnuta) ze stejne sady snimku."""
     for _ in range(skip):
         pipe.wait_for_frames(5000)
     while True:
         frames = pipe.wait_for_frames(5000)
         left, right = frames.get_infrared_frame(1), frames.get_infrared_frame(2)
         if left and right:
-            return left, right
+            return left, right, frames.get_depth_frame() or None
 
 
 def apply(sensor, exposure, gain, emitter, laser_power):
@@ -142,7 +152,7 @@ def preview(pipe, sensor, session, args):
     cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL)
     cv2.resizeWindow(WINDOW, args.width, args.height // 2)
     while True:
-        left, right = wait_pair(pipe)
+        left, right, depth = wait_pair(pipe)
         images = [to_view(np.asanyarray(f.get_data())) for f in (left, right)]
         view = cv2.cvtColor(np.hstack(images), cv2.COLOR_GRAY2BGR)
         view[np.hstack(images) >= 255] = RED  # saturovane pixely cervene
@@ -169,7 +179,7 @@ def preview(pipe, sensor, session, args):
             emitter = "off" if emitter == "on" else "on"
         elif key == ord("s"):
             changed = False
-            record = session.save(left, right)
+            record = session.save(left, right, depth)
             print(f"Ulozen par {record['index']:03d}: {describe(sensor)}")
         else:
             changed = False
@@ -181,11 +191,11 @@ def series(pipe, sensor, session, args):
     for emitter in args.emitter:
         for exposure in args.exposure:
             apply(sensor, exposure, args.gain, emitter, args.laser_power)
-            left, right = wait_pair(pipe, skip=SETTLE_FRAMES)
+            left, right, depth = wait_pair(pipe, skip=SETTLE_FRAMES)
             for i in range(args.count):
-                record = session.save(left, right)
+                record = session.save(left, right, depth)
                 if i + 1 < args.count:
-                    left, right = wait_pair(pipe)
+                    left, right, depth = wait_pair(pipe)
             s1 = record["ir1"]
             print(f"{describe(sensor)}: jas L {s1['mean']:.0f}, saturace L {s1['saturated_pct']:.2f} %")
 
@@ -202,6 +212,8 @@ def main():
     cfg.enable_device(camera_info(dev)["serial"])
     for index in (1, 2):
         cfg.enable_stream(rs.stream.infrared, index, args.width, args.height, IR_FORMATS[args.format], args.fps)
+    if args.depth:
+        cfg.enable_stream(rs.stream.depth, args.width, args.height, rs.format.z16, args.fps)
     pipe = rs.pipeline()
     try:
         started = pipe.start(cfg)
