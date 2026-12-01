@@ -20,7 +20,7 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 - [ ] Firmware sjednotit? 341522302751 má 5.17.0.10, 342622302764 má 5.15.1.55. Rozhodnutí uživatele.
 
 ### K2 – Vzor projektoru je vidět
-- [ ] Skript `tools/capture_ir.py`: pro zvolenou kameru (serial) nasnímá N párů IR levá/pravá, ruční expozice a gain, emitor zap/vyp, uloží PNG + `meta.json` podle [DATA.md](DATA.md). Vychází ze `stream_usb3.py --mode dual-ir`.
+- [x] Skript `tools/capture_ir.py`: náhled s ovládáním expozice a emitoru, nebo série emitor × expozice, PNG + `meta.json` podle [DATA.md](DATA.md). Na kameře zatím neověřen.
 - [ ] Snímek emitor **vyp** vs **zap** na betonový objekt a na bílou stěnu, Z ≈ 1 m
 - [ ] Vyhodnotit: kontrast teček (rozdíl zap − vyp), velikost tečky v px, hustota teček, saturace
 - [ ] Najít expozici, kde tečky nejsou saturované a beton bez emitoru je tmavý

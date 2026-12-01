@@ -60,5 +60,6 @@ conda activate beton
 python tools/usb_diagnose.py                       # kamery viditelné a na USB 3?
 python tools/check_camera.py                       # sériová čísla, FW, dostupné profily
 python tools/ir_stream_test.py                     # IR L+P 60 s, ztracené snímky, kalibrace, první pár
+python tools/capture_ir.py --preview               # IR náhled, ruční expozice, emitor, s = uložit
 python tools/stream_usb3.py --mode dual-ir --snap  # IR levá + pravá, s = uložit
 ```

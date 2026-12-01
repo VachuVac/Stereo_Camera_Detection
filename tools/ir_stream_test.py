@@ -20,49 +20,27 @@ import platform
 import sys
 import time
 from datetime import datetime
-from pathlib import Path
 
 import cv2
 import numpy as np
 import pyrealsense2 as rs
 
-OUT = Path(__file__).resolve().parent.parent / "captures"
+from common import (IR_FORMATS, IR_OPTIONS, TEMPERATURES, camera_info, enum_name, find_device, info,
+                    ir_calibration, new_capture_folder, read_options)
+
 SETTLE_FRAMES = 30  # rozjezd streamu a expozice
-FORMATS = {"y8": rs.format.y8, "y16": rs.format.y16}
-TEMPERATURES = ("asic_temperature", "projector_temperature")
 
 
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--serial", help="seriove cislo kamery, vychozi: prvni nalezena")
-    p.add_argument("--format", choices=FORMATS, default="y8", help="vychozi: %(default)s")
+    p.add_argument("--format", choices=IR_FORMATS, default="y8", help="vychozi: %(default)s")
     p.add_argument("--width", type=int, default=1280)
     p.add_argument("--height", type=int, default=800)
     p.add_argument("--fps", type=int, default=30)
     p.add_argument("--seconds", type=float, default=60)
     p.add_argument("--emitter", choices=("on", "off"), default="on")
     return p.parse_args()
-
-
-def enum_name(value):
-    return str(value).split(".")[-1]
-
-
-def info(dev, key):
-    return dev.get_info(key) if dev.supports(key) else None
-
-
-def find_device(serial):
-    devices = list(rs.context().query_devices())
-    if not devices:
-        raise RuntimeError("Zadna RealSense kamera nenalezena.")
-    if serial is None:
-        return devices[0]
-    for dev in devices:
-        if info(dev, rs.camera_info.serial_number) == serial:
-            return dev
-    found = ", ".join(info(d, rs.camera_info.serial_number) for d in devices)
-    raise RuntimeError(f"Kamera {serial} nenalezena, pripojene jsou: {found}")
 
 
 def ir_profiles(sensor):
@@ -72,24 +50,6 @@ def ir_profiles(sensor):
             v = p.as_video_stream_profile()
             rows.add((p.stream_index(), enum_name(p.format()), v.width(), v.height(), p.fps()))
     return sorted(rows)
-
-
-def read_options(sensor, names):
-    values = {}
-    for name in names:
-        option = getattr(rs.option, name, None)
-        if option is not None and sensor.supports(option):
-            try:
-                values[name] = sensor.get_option(option)
-            except RuntimeError:
-                pass  # nektere volby nejdou za behu cist
-    return values
-
-
-def intrinsics(profile):
-    i = profile.as_video_stream_profile().get_intrinsics()
-    return {"width": i.width, "height": i.height, "fx": i.fx, "fy": i.fy, "ppx": i.ppx, "ppy": i.ppy,
-            "model": enum_name(i.model), "coeffs": list(i.coeffs)}
 
 
 def main():
@@ -103,12 +63,11 @@ def main():
     sensor = dev.first_depth_sensor()
     profiles = ir_profiles(sensor)
 
-    folder = OUT / f"{datetime.now():%Y%m%d_%H%M%S}_ir_stream_test"
-    folder.mkdir(parents=True)
+    folder = new_capture_folder("ir_stream_test")
     lines = [f"{serial}  ir{i}  {fmt:6} {w}x{h} @ {fps}" for i, fmt, w, h, fps in profiles]
     (folder / "profiles.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
-    fmt = FORMATS[args.format]
+    fmt = IR_FORMATS[args.format]
     label = f"{args.format.upper()} {args.width}x{args.height} @ {args.fps}"
     if sensor.supports(rs.option.emitter_enabled):
         sensor.set_option(rs.option.emitter_enabled, 1 if args.emitter == "on" else 0)
@@ -127,9 +86,7 @@ def main():
 
     usb = info(dev, rs.camera_info.usb_type_descriptor)
     print(f"Kamera {serial}, USB {usb}, {label}, emitor {args.emitter}, {args.seconds:.0f} s ...")
-    left_profile = started.get_stream(rs.stream.infrared, 1)
-    right_profile = started.get_stream(rs.stream.infrared, 2)
-    extr = left_profile.get_extrinsics_to(right_profile)
+    calibration = ir_calibration(started)
     temps_start = read_options(sensor, TEMPERATURES)
 
     received, dropped, timeouts, incomplete = 0, {1: 0, 2: 0}, 0, 0
@@ -178,18 +135,10 @@ def main():
         "datetime": datetime.now().isoformat(timespec="seconds"),
         "host": platform.node(),
         "pyrealsense2": rs.__version__,
-        "camera": {
-            "serial": serial,
-            "name": info(dev, rs.camera_info.name),
-            "firmware": info(dev, rs.camera_info.firmware_version),
-            "recommended_firmware": info(dev, rs.camera_info.recommended_firmware_version),
-            "usb": usb,
-            "physical_port": info(dev, rs.camera_info.physical_port),
-        },
+        "camera": camera_info(dev),
         "settings": {"format": args.format.upper(), "width": args.width, "height": args.height, "fps": args.fps,
                      "emitter": args.emitter, "seconds": args.seconds,
-                     "options": read_options(sensor, ("exposure", "gain", "enable_auto_exposure",
-                                                      "emitter_enabled", "laser_power"))},
+                     "options": read_options(sensor, IR_OPTIONS)},
         "result": {
             "elapsed_s": round(elapsed, 2),
             "pairs_received": received,
@@ -201,8 +150,7 @@ def main():
             "lr_timestamp_offset_ms_max": round(max(lr_offsets), 3),
         },
         "temperatures": {"start": temps_start, "end": read_options(sensor, TEMPERATURES)},
-        "intrinsics": {"ir1": intrinsics(left_profile), "ir2": intrinsics(right_profile)},
-        "extrinsics_ir1_to_ir2": {"rotation": list(extr.rotation), "translation_m": list(extr.translation)},
+        **calibration,
     }
     (folder / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
 
@@ -210,7 +158,7 @@ def main():
     ok = not any(dropped.values()) and not incomplete and not timeouts
     print(f"Paru: {r['pairs_received']} / ocekavano ~{expected}, {r['measured_fps']} FPS")
     print(f"Ztracene snimky: ir1 {dropped[1]}, ir2 {dropped[2]}, neuplne sady {incomplete}, timeouty {timeouts}")
-    print(f"Zakladna L-P: {abs(extr.translation[0]) * 1000:.2f} mm, max posun casu L/P {r['lr_timestamp_offset_ms_max']} ms")
+    print(f"Zakladna L-P: {abs(calibration["extrinsics_ir1_to_ir2"]["translation_m"][0]) * 1000:.2f} mm, max posun casu L/P {r['lr_timestamp_offset_ms_max']} ms")
     print("VYSLEDEK:", "OK" if ok else "ZTRATY")
     print("Ulozeno:", folder)
     return 0 if ok else 1
