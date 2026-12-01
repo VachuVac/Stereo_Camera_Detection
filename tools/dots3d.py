@@ -4,8 +4,10 @@ Postup:
   1. tecky vzoru v obou snimcich: jas nad medianem okoli, lokalni maxima, subpixelovy stred,
   2. parovani po radcich (Y8 je rektifikovany, tecka je v obou snimcich na stejnem y),
      kandidati v rozsahu disparit, vyber podle NCC okoli, kontrola zleva-doprava i zprava-doleva,
-  3. triangulace: Z = f * B / d, X = (x - cx) * Z / f, Y = (y - cy) * Z / f, v mm v souradnicich leveho IR,
-  4. kontrola: RANSAC rovina na nejvetsi rovne plose ve scene, RMS odchylek bodu od roviny.
+  3. zpresneni disparity: NCC okoli tecky (--refine px) pro posuny -1,5..+1,5 px a parabola kolem maxima;
+     stred jedne tecky je zatizen laserovou zrnitosti (speckle), okoli s vice teckami ji prumeruje,
+  4. triangulace: Z = f * B / d, X = (x - cx) * Z / f, Y = (y - cy) * Z / f, v mm v souradnicich leveho IR,
+  5. kontrola: RANSAC rovina na nejvetsi rovne plose ve scene, RMS odchylek bodu od roviny.
      Pro skutecnou kontrolu presnosti musi byt nejvetsi plochou znama rovna deska.
 
 Zpracovava ulozena data ze serveru, kamera neni potreba.
@@ -36,6 +38,8 @@ def parse_args():
     p.add_argument("--min-height", type=float, default=8, help="min. jas tecky nad okolim, vychozi: %(default)s")
     p.add_argument("--min-ncc", type=float, default=0.6, help="min. podobnost okoli L a P, vychozi: %(default)s")
     p.add_argument("--row-tol", type=float, default=1.0, help="max. rozdil y v px, vychozi: %(default)s")
+    p.add_argument("--refine", type=int, default=41,
+                   help="okno zpresneni disparity v px (liche), 0 = jen stredy tecek, vychozi: %(default)s")
     p.add_argument("--plane-tol", type=float, default=5.0, help="RANSAC prah roviny v mm, vychozi: %(default)s")
     return p.parse_args()
 
@@ -106,6 +110,27 @@ def match(left, right, pl, pr, dmin, dmax, row_tol, min_ncc):
     return il, l2r[il], s_l2r[il]
 
 
+def refine_disparity(image_l, image_r, left, right, size, step=0.25, span=1.5):
+    """Posun x praveho bodu, ve kterem je NCC okoli size x size px nejvyssi (parabola mezi kroky)."""
+    a_img, b_img = image_l.astype(np.float32), image_r.astype(np.float32)
+    offsets = np.arange(-span, span + 1e-9, step)
+    shift = np.zeros(len(left))
+    for i, ((xl, yl), (xr, _)) in enumerate(zip(left, right)):
+        a = cv2.getRectSubPix(a_img, (size, size), (float(xl), float(yl))).ravel()
+        a -= a.mean()
+        scores = []
+        for o in offsets:
+            # pravy vyrez na radku leveho bodu: snimky jsou rektifikovane
+            b = cv2.getRectSubPix(b_img, (size, size), (float(xr + o), float(yl))).ravel()
+            b -= b.mean()
+            scores.append(a @ b / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-6))
+        k = int(np.clip(np.argmax(scores), 1, len(offsets) - 2))
+        y0, y1, y2 = scores[k - 1:k + 2]
+        den = y0 - 2 * y1 + y2
+        shift[i] = offsets[k] + (0.5 * (y0 - y2) / den * step if den < 0 else 0)
+    return shift
+
+
 def triangulate(left, right, fx, cx, cy, baseline_mm):
     d = left[:, 0] - right[:, 0]
     z = fx * baseline_mm / d
@@ -168,8 +193,11 @@ def main():
     il, ir, ncc = match(left, right, patches(img_l, left), patches(img_r, right), dmin, dmax, args.row_tol,
                         args.min_ncc)
     t2 = time.perf_counter()
-    xyz, disp = triangulate(left[il], right[ir], fx, cx, cy, baseline_mm)
+    matched_r = right[ir].copy()
+    if args.refine:
+        matched_r[:, 0] += refine_disparity(img_l, img_r, left[il], matched_r, args.refine)
     t3 = time.perf_counter()
+    xyz, disp = triangulate(left[il], matched_r, fx, cx, cy, baseline_mm)
     dy = left[il, 1] - right[ir, 1]
 
     n, d, inliers = ransac_plane(xyz, threshold_mm=args.plane_tol)
@@ -203,7 +231,7 @@ def main():
                   "p95_abs_mm": round(float(np.percentile(np.abs(dist), 95)), 3),
                   "expected_dz_for_0.1px_mm": round(float(dz_01), 3)},
         "time_ms": {"detect": round(1000 * (t1 - t0), 1), "match": round(1000 * (t2 - t1), 1),
-                    "triangulate": round(1000 * (t3 - t2), 1)},
+                    "refine": round(1000 * (t3 - t2), 1)},
     }
     (out / f"{stem}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
 
@@ -214,7 +242,8 @@ def main():
     p = r["plane"]
     print(f"Rovina: {p['points']} bodu v Z ~{p['z_median_mm']} mm, RMS {p['rms_mm']} mm, 95 % do {p['p95_abs_mm']} mm "
           f"(0,1 px disparity = {p['expected_dz_for_0.1px_mm']} mm)")
-    print(f"Cas: detekce {r['time_ms']['detect']} ms, parovani {r['time_ms']['match']} ms")
+    print(f"Cas: detekce {r['time_ms']['detect']} ms, parovani {r['time_ms']['match']} ms, "
+          f"zpresneni {r['time_ms']['refine']} ms")
     print("Ulozeno:", out / stem)
     return 0
 

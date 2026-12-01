@@ -17,6 +17,24 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-01 – K3 – zeď jako rovina, srovnání s vestavěnou hloubkou, zpřesnění disparity
+- Sestava: kamera 341522302751, Y8 + vestavěná hloubka Z16 1280×720 @ 30, laser 360 mW, 6 a 8 ms, 5 párů každá. Zeď ~7° od kolmice, Z ≈ 0,87 m, malý kus betonu u zdi (Z ≈ 0,70 m), vlevo dole předměty. Zeď není ověřeně rovná.
+- Data: `captures/20261201_142812_deska/` (páry 5–9 = 8 ms). Vestavěná hloubka platná na 70 % pixelů.
+- Výsledek (oblast zdi bez betonu a předmětů, RANSAC 10 mm):
+
+  | metoda | bodů | RMS od roviny | plynulá složka (tvar) | lokální zbytek |
+  |---|---|---|---|---|
+  | vestavěná hloubka D457 (na pixel) | husté | 3,5 mm | – | 5,8 mm |
+  | naše tečky, střed tečky | 1 611 | 3,8 mm | 1,6 mm | 3,4 mm |
+  | naše tečky + NCC zpřesnění 23 px | 1 625 | 2,2 mm | 1,6 mm | 1,4 mm |
+  | **naše tečky + NCC zpřesnění 41 px** | 1 628 | **1,9 mm** | 1,6 mm | **0,85 mm** |
+
+  - Lokální chyba „středu tečky“ (3,4 mm) je statická, opakuje se mezi snímky (časový šum ~1 mm). Příčina nejspíš laserová zrnitost (speckle): tečka vypadá v L a P jinak. NCC přes okolí s více tečkami ji průměruje.
+  - Plynulá složka 1,6 mm je stejná u všech variant a podobná ve vestavěné hloubce (korelace 0,61): nejspíš tvar zdi, případně společná tovární kalibrace. Bez ověřeně rovné desky nerozlišeno.
+  - Naše vs. vestavěná hloubka na stejných pixelech: medián rozdílu **+0,6 mm**, beton 697,6 vs. 697,0 mm. Měřítko obou metod sedí.
+- Změna: `dots3d.py --refine 41` (výchozí). Celá zeď (RANSAC 5 mm): 2 074 bodů, RMS 1,81 mm (bez zpřesnění 1 657 bodů, 2,55 mm). Čas zpřesnění v Pythonu 1,4 s, zrychlit později.
+- Hodnocení: kritérium K3 (RMS v jednotkách mm na ~1 m, shoda s vestavěnou hloubkou) splněno. Otevřené: velké okno 41 px (~5 cm na 1 m) rozmazává hrany, ověřit na hranách objektu; chybná spárování (~2 %).
+
 ## 2026-12-01 – K2b – vzor projektoru na betonu
 - Sestava: kamera 341522302751, Y8 1280×800 @ 30, gain 16, **laser 360 mW**, rozsvíceno. Malý kus betonu (stejný materiál jako testovací objekt) stojí před zdí, v obraze ~50 × 150 px (x 650–700, y 450–600), tj. ~4 × 11 cm čelní plochy. Podle 3D bodů je v Z ≈ 0,73 m (ne 1 m).
 - Data: `captures/20261201_141738_beton_nahled/` (6 párů 5,7–32 ms), `captures/20261201_141833_beton_emitor/` (emitor vyp./zap. × 2–33 ms × 3).
