@@ -17,6 +17,17 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-01 – Testovací objekt shora, první fit STL modelu (pokus mimo plán)
+- Sestava: kamera 341522302751 shora, testovací objekt („rybí kost“, `test_object/test_object_model.stl`) leží na podlaze, pod konci papíry, na horní ploše nálepky. Y8 + vestavěná hloubka 1280×720, 360 mW, 8 a 12 ms, 5 párů každá. Horní plocha objektu v Z ≈ 0,53–0,59 m, podlaha za ním 0,7–0,9 m (kamera skloněná).
+- Data: `captures/20261201_144111_pražec_nahled/`, `captures/20261201_144146_prazec/` (páry 5–9 = 12 ms). Zpracování zatím skripty mimo repozitář (segmentace + ICP), ne v `tools/`.
+- Postup: `dots3d` (zpřesnění 41 px) → podlaha jako největší rovina → objekt = body ≥ 30 mm nad podlahou v oblasti objektu (439 bodů) → ICP bod–rovina proti 40 000 bodům ze STL, práh 80 → 5 mm, 4 počáteční natočení, jen plochy modelu natočené ke kameře.
+- Výsledek (páry 7 a 9, 12 ms):
+  - 92–93 % bodů objektu na modelu do 5 mm, **RMS 0,9 mm**, medián 0,74 mm,
+  - poloha mezi páry 7 a 9 shodná na 0,2 mm,
+  - **všechny shodné body leží na horní (resp. symetrické spodní) ploše**, na bocích 5 bodů, na čelech 0 → Z, Rx, Ry určené, **X, Y, Rz ne**: body pokrývají Y 24–748 z 0–775 mm, model po ploše klouže (podélně ~±25 mm). Pár 5 skončil v poloze otočené o 180° (symetrie objektu).
+  - Chybný start fitu nalepil body na odvrácené plochy modelu; nutná podmínka, že plocha modelu míří ke kameře.
+- Hodnocení: řetězec snímek → body → fit modelu funguje, plochy sedí pod 1 mm. Pohled kolmo shora na objekt s rovnou horní plochou a svislými stěnami ale neurčí polohu v rovině; potvrzuje předpoklad v PLAN.md, oddíl 4 (tvarové rozdíly). Řešení: šikmý pohled nebo dvě kamery z boků (body na bocích), fit hran/obrysu v IR obraze, referenční značky; u W49 pomohou skloněné boky (11°) a zkosení (20°).
+
 ## 2026-12-01 – K3 – zeď jako rovina, srovnání s vestavěnou hloubkou, zpřesnění disparity
 - Sestava: kamera 341522302751, Y8 + vestavěná hloubka Z16 1280×720 @ 30, laser 360 mW, 6 a 8 ms, 5 párů každá. Zeď ~7° od kolmice, Z ≈ 0,87 m, malý kus betonu u zdi (Z ≈ 0,70 m), vlevo dole předměty. Zeď není ověřeně rovná.
 - Data: `captures/20261201_142812_deska/` (páry 5–9 = 8 ms). Vestavěná hloubka platná na 70 % pixelů.
