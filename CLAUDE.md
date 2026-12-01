@@ -3,7 +3,7 @@
 Projekt: poloha betonového pražce z IR stereo snímků D457 fitem 3D modelu. Kontext a cíle jsou v [docs/PLAN.md](docs/PLAN.md), aktuální práce v [docs/TASKS.md](docs/TASKS.md).
 
 ## Na začátku sezení
-1. Přečíst `docs/TASKS.md` (co se právě dělá) a horní záznamy `docs/LOG.md`.
+1. Přečíst `docs/SHRNUTI.md` (co víme), `docs/TASKS.md` (co se právě dělá) a horní záznamy `docs/LOG.md`.
 2. `docs/PLAN.md` číst jen v části, které se úkol týká.
 
 ## Dva počítače
@@ -14,7 +14,7 @@ Projekt: poloha betonového pražce z IR stereo snímků D457 fitem 3D modelu. K
 ## Role
 - Kód píše a spouští agent. Fyzické změny sestavy (kamery, objekt, osvětlení) dělá uživatel; agent mu řekne přesně co nastavit.
 - Před měřením navrhnout test: nastavení, počet opakování, očekávaný výsledek.
-- Po měření výsledek porovnat s očekáváním, zapsat do `docs/LOG.md` a aktualizovat `docs/TASKS.md`.
+- Po měření výsledek porovnat s očekáváním, zapsat do `docs/LOG.md`, aktualizovat `docs/TASKS.md` a při změně závěru i `docs/SHRNUTI.md`.
 - Nesrovnalosti hlásit hned, ne až v souhrnu.
 - Změny plánu a přechod do další fáze schvaluje uživatel. Schválené rozhodnutí zapsat do tabulky v `docs/PLAN.md`, oddíl 8.
 

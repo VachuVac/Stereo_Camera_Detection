@@ -40,6 +40,11 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 - [ ] Zrychlit zpřesnění (teď 1,4 s v Pythonu)
 - [ ] Alternativa pro husté mračno: SGBM nad stejným párem
 
+### Fit modelu na testovacím objektu (mimo pořadí plánu)
+- [x] První fit z pohledu na jednu plochu: RMS 0,9 mm, posun v rovině plochy neurčen (viz LOG.md)
+- [ ] Pohled na tři strany (velká plocha, dlouhý bok, čelo), kamera šikmo nad rohem
+- [ ] Segmentaci a fit převést ze zkušebních skriptů do `tools/`
+
 ## Potom (neřešit teď)
 - Externí pár ze dvou D457 + ChArUco kalibrace (fáze 2)
 - Simulace a fit STL (fáze 3a), může běžet souběžně

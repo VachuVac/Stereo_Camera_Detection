@@ -7,6 +7,7 @@ Určení polohy betonového pražce (PKK13 W49) fitem 3D modelu na data z IR ste
 | Cesta | Obsah | Git |
 |---|---|---|
 | [docs/TASKS.md](docs/TASKS.md) | **Začni tady.** Aktuální úkoly. | ano |
+| [docs/SHRNUTI.md](docs/SHRNUTI.md) | Co zatím víme: závěry všech dosavadních měření. | ano |
 | [docs/PLAN.md](docs/PLAN.md) | Celý plán experimentu (fáze 0–6, požadavky, rozpočet chyb). | ano |
 | [docs/LOG.md](docs/LOG.md) | Deník: každé měření a rozhodnutí, nejnovější nahoře. | ano |
 | [docs/DATA.md](docs/DATA.md) | Jak se ukládají snímky a metadata do `captures/`. | ano |
