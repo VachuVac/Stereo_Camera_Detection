@@ -4,7 +4,7 @@ Dva rezimy:
 
 1) Nahled pro namireni a nastaveni (--preview). Okno ukazuje L | P, expozici, emitor,
    prumerny jas a podil saturovanych pixelu. Klavesy:
-     + / -   expozice x2 / /2        g / G   gain -/+ 16
+     + / -   expozice x1,4 / /1,4    g / G   gain -/+ 16
      e       emitor zap/vyp          s       ulozit par s aktualnim nastavenim
      q / Esc konec
 2) Automaticka serie: pro kazdy stav emitoru a kazdou expozici N paru.
@@ -14,7 +14,7 @@ V meta.json je u kazdeho snimku jeho nastaveni, jas a saturace, a tovarni kalibr
 
 Spusteni:
   python tools/capture_ir.py --preview --exposure 8000
-  python tools/capture_ir.py --test emitor_zap_vyp --emitter off,on --exposure 2000,4000,8000,16000 -n 3
+  python tools/capture_ir.py --test emitor_zap_vyp --emitter off,on --exposure 4000,8000,12000,16000 -n 3
   python tools/capture_ir.py --serial 342622302764 --test beton_z1000 --emitter on --exposure 8000 -n 10
 """
 import argparse
@@ -29,6 +29,7 @@ import pyrealsense2 as rs
 from common import (IR_FORMATS, IR_OPTIONS, TEMPERATURES, camera_info, find_device, frame_metadata,
                     ir_calibration, new_capture_folder, read_options, set_option)
 
+EXPOSURE_STEP = 2 ** 0.5  # dva kroky = dvojnasobek
 SETTLE_FRAMES = 10  # po zmene expozice nebo emitoru se nastaveni projevi az po nekolika snimcich
 WINDOW = "IR levy | pravy"
 WHITE, BLACK, RED = (255, 255, 255), (0, 0, 0), (0, 0, 255)
@@ -157,9 +158,9 @@ def preview(pipe, sensor, session, args):
         if key in (ord("q"), 27) or cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1:
             return
         elif key == ord("+"):
-            exposure = min(exposure * 2, 165000)
+            exposure = min(round(exposure * EXPOSURE_STEP), 165000)
         elif key == ord("-"):
-            exposure = max(exposure // 2, 1)
+            exposure = max(round(exposure / EXPOSURE_STEP), 1)
         elif key == ord("g"):
             gain = max(gain - 16, 16)
         elif key == ord("G"):
