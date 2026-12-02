@@ -39,7 +39,7 @@ Stav k 2026-12-02. Podrobnosti a data ke každému bodu jsou v [LOG.md](LOG.md),
 - 10 párů: 79–81 % bodů do 5 mm, **RMS 1,4–1,7 mm**. Opakovatelnost polohy: střed σ 0,43 mm (3D), natočení RMS 0,23° → 3σ ≈ 1,3 mm a 0,7° (cíl 2 mm a 0,5°). Jen opakovatelnost jedné kamery, absolutní přesnost neověřena.
 - **Zpřesnění disparity oknem (41 px) na šikmých plochách škodí:** bez něj RMS 1,6 mm a 80 % bodů, s ním 2,5 mm a 61 %. Pro fit používat body bez zpřesnění (nebo okno přizpůsobené sklonu plochy).
 - Fit potřebuje start do ~±50 mm podélně od správné polohy, jinak se rozběhne pryč; zatím se zkouší posuny po 50 mm (25–50 s na pár).
-- Symetrie 180° zůstává: 1 z 10 párů skončil otočený. Rozhodne až značka nebo znalost, které čelo je ke kameře.
+- Symetrie 180° zůstává: 1 z 10 párů skončil otočený. **Model testovacího objektu je souměrný při otočení o 180° kolem všech tří os** (hranol bez úkosů), geometrie tedy neurčí čelo ani horní stranu odlitku; rozliší jen značka. U W49 ověřit, jestli na tom pro roboty záleží (souměrné hmoždinky).
 - Opravená chyba: polovina startů fitu byla zrcadlová (det −1); závěry z 2026-12-01 to nemění.
 - Segmentace a fit: `tools/experimental/fit_stl.py`, porovnání poloh mezi páry `tools/experimental/fit_compare.py`.
 

@@ -28,7 +28,7 @@ Hotovo (detail v SHRNUTI.md a LOG.md):
 ## 4. Další krok
 
 Pohled na tři strany je hotový (LOG.md 2026-12-02). Otevřené z něj, navržené pořadí:
-1. **Zeptat se uživatele**, které čelo objektu bylo ke kameře v `20261202_142250_prazec_sikmo` (poznámka zůstala „...“). Bez toho je poloha jen až na otočení o 180°.
+1. (vyřešeno) Symetrie 180°: model je souměrný ve všech osách, čela nejdou rozlišit; horní strana odlitku byla ke kameře vpravo dole = plocha z = 0 modelu. Na objektu nejsou žádné nálepky.
 2. Rozbor zbytků fitu po plochách modelu (čelo, bok, horní plocha, hrany): kde je 20 % bodů mimo 5 mm, proč RMS 1,5 mm místo ~1 mm.
 3. Zpřesnění disparity se sklonem plochy (nebo menší okno), aby šikmé plochy nebyly horší než bez zpřesnění.
 4. Robustní start fitu (teď posuny po 50 mm, 26 startů) a zrychlení (KD-strom), pak převod do `tools/`.

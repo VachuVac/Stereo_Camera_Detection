@@ -43,7 +43,7 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 ### Fit modelu na testovacím objektu (mimo pořadí plánu)
 - [x] První fit z pohledu na jednu plochu: RMS 0,9 mm, posun v rovině plochy neurčen (viz LOG.md)
 - [x] Pohled na tři strany (2026-12-02): poloha určená ve všech osách, RMS 1,5 mm, opakovatelnost 0,43 mm / 0,23° (viz LOG.md)
-- [ ] Které čelo bylo ke kameře v `20261202_142250_prazec_sikmo` (zeptat se uživatele, symetrie 180°)
+- [x] Symetrie 180°: model je souměrný ve všech osách, čela geometrie nerozliší; horní strana odlitku byla ke kameře vpravo dole (uživatel). Konec označit značkou (fáze 0)
 - [ ] Rozbor zbytků fitu po plochách: proč 20 % bodů mimo 5 mm a RMS 1,5 mm
 - [ ] Zpřesnění disparity se sklonem plochy (okno teď na šikmých plochách škodí)
 - [ ] Robustní počáteční poloha (teď jen start do ±50 mm podélně, posuny po 50 mm)
