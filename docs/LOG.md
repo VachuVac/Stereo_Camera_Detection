@@ -17,6 +17,35 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-02 – Testovací objekt, pohled na tři strany, fit STL modelu
+- Sestava: kamera **342622302764** (ne …751 jako dosud), šikmo shora nad koncem objektu. Objekt leží na podlaze **na boku** (osa x modelu, šířka 157 mm, míří nahoru), pod konci papíry. Vidět: bližší čelo, jeden dlouhý bok a horní plocha po celé délce, objekt v Z ≈ 0,6–1,0 m. Y8 + vestavěná hloubka 1280×720, 360 mW, 8 ms (páry 0–4) a 12 ms (páry 5–9). Poznámka v `meta.json` zůstala s „...“, které čelo je ke kameře, není zapsáno.
+- Data: `captures/20261202_142105_sikmo_nahled/` (náhled, 7 párů 4–34 ms), `captures/20261202_142250_prazec_sikmo/` (série). Výsledky `results/fit_000..009.*`, `results/dots3d_007.*`.
+- Očekávání (návrh v sezení): body na všech třech osách modelu, RMS ~1 mm, poloha mezi páry < 0,5 mm a < 0,1°.
+- Postup: `fit_stl.py --bbox 520,230,930,570 --up 0.08,-0.82,-0.56 --model-up x --iso 3,40 --refine 0 --shifts` po 50 mm (−300..300); pozadí = podlaha (RANSAC, normála 0,08/−0,82/−0,56, Z ≈ 743 mm); objekt ~245 bodů, po filtru izolovaných ~180.
+- Úpravy `fit_stl.py` během vyhodnocení (každá na základě selhání):
+  - filtr izolovaných bodů nastavitelný (`--iso`): při šikmém pohledu jsou tečky na plochách řidší, výchozí „6. soused do 25 mm“ nechal z 247 bodů 38,
+  - `--model-up x`: objekt leží na boku, start s osou z nahoru byl natočený o 90°,
+  - starty posunuté podél délky (`--shifts`), hrubý ICP s 8 000 body modelu, jemný jen pro 3 nejlepší. Správnou polohu najde jen start do ~±50 mm od ní; s krokem 150 mm pár 3 skončil v chybné poloze (33 % bodů),
+  - **chyba: polovina startů byla zrcadlová** (rotace s det −1), ICP zrcadlení zachoval a zrcadlový model se díky symetrii objektu vešel do bodů stejně dobře. Opraveno, starty jsou jen vlastní rotace (2 orientace kolem svislé osy). Týká se i 2026-12-01: tehdy vybraný fit páru 7 byl zrcadlový (92,5 %, RMS 0,93 mm), nezrcadlový start dal 91,6 %, RMS 0,90 mm, závěr se nemění.
+- **Zpřesnění disparity oknem na šikmých plochách škodí** (pár 7, stejné body a starty):
+
+  | zpřesnění | body do 5 mm | RMS |
+  |---|---|---|
+  | NCC 41 px (výchozí `dots3d`) | 61 % | 2,46 mm |
+  | NCC 23 px | 77 % | 2,29 mm |
+  | **bez** | **80 %** | **1,60 mm** |
+
+  Okno předpokládá plochu kolmou ke kameře; na šikmé ploše se disparita uvnitř okna mění, čelo má v obraze jen ~45 px.
+- Výsledek (bez zpřesnění, 10 párů):
+  - všech 10 párů ve správné poloze, 79–81 % bodů do 5 mm, **RMS 1,40–1,68 mm** (8 ms 1,40–1,58, 12 ms 1,51–1,68),
+  - pokrytí modelu body (1.–99. percentil): x −28..90 (svislý směr: horní plocha + bok), y −4..680 (bližší čelo až ~100 mm před vzdáleným koncem), z −3..95 → **body na všech třech osách, podélný posun určen**,
+  - opakovatelnost (`tools/experimental/fit_compare.py`, 10 párů): σ středu X/Y/Z 0,24/0,27/0,23 mm (3D 0,43 mm), bližší konec 0,37 mm, vzdálený konec 1,0 mm, natočení RMS 0,23°, max 0,42°. 8 ms samotné: 3D 0,38 mm, 0,20°,
+  - 1 z 10 párů (7) skončil v poloze otočené o 180° (stejně dobrý fit, 80,4 %), symetrii nelze z dat rozhodnout,
+  - hrany modelu promítnuté do IR (`fit_000.png`) sedí na obrysu objektu včetně zúžení.
+- Hodnocení: pohled na tři strany určí polohu ve všech osách, splněno. Opakovatelnost polohy středu 3σ ≈ 1,3 mm, natočení 3σ ≈ 0,7° (cíl ≤ 2 mm, ≤ 0,5°): pozice v cíli, natočení zatím ne. Je to jen opakovatelnost jedné kamery, ne absolutní přesnost. Horší než očekávání: RMS 1,5 mm místo ~1 mm a 20 % bodů mimo 5 mm (příčina neověřena: hrany, body u podlahy, chybná spárování ~2 %). Fit je křehký na počáteční polohu (oblast konvergence ~±50 mm podélně).
+- Jiné: kamera …764 vrací metadata snímků (`actual_exposure`, `frame_laser_power`) i na Windows, …751 ne (2026-12-01). Nastavení v `meta.json` souhlasí s metadaty.
+- Další krok: zjistit od uživatele, které čelo bylo ke kameře (symetrie 180°); rozbor zbytků fitu po plochách (kde je 20 % bodů mimo), robustnější počáteční poloha, zrychlení.
+
 ## 2026-12-01 – Testovací objekt, jedna viditelná plocha, první fit STL modelu (pokus mimo plán)
 - Sestava: kamera 341522302751 **zboku** (podle uživatele), testovací objekt („rybí kost“, `test_object/test_object_model.stl`) nejspíš leží na boku, takže ke kameře míří jeho velká plocha s obrysem rybí kosti. Za objektem zeď (Z 0,7–0,9 m, ke kameře natočená), pod konci papíry, na ploše nálepky. Y8 + vestavěná hloubka 1280×720, 360 mW, 8 a 12 ms, 5 párů každá. Plocha objektu v Z ≈ 0,53–0,59 m.
 - Data: `captures/20261201_144111_pražec_nahled/`, `captures/20261201_144146_prazec/` (páry 5–9 = 12 ms). Zpracování zatím skripty mimo repozitář (segmentace + ICP), ne v `tools/`.

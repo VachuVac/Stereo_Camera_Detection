@@ -6,14 +6,19 @@ Postup:
      uvnitr --bbox v obraze, izolovane body pryc,
   3. model: body na povrchu STL (plosne vazene) s normalami,
   4. ICP bod-rovina s orezem rezidui 80 -> 40 -> 20 -> 10 -> 5 mm, jen plochy modelu natocene ke kamere,
-     4 pocatecni natoceni (objekt je symetricky pri otoceni o 180 st), vybere se nejvic inlieru.
+     2 pocatecni natoceni kolem svisle osy (objekt je symetricky pri otoceni o 180 st) x posuny podel
+     delky (--shifts), hrube s ridsim modelem, 3 nejlepsi jemne; vybere se nejvic inlieru.
+     Do 2026-12-02 byla polovina startu zrcadlova (det -1), vysledky s sx=-1 z 2026-12-01 neplatne.
 Vystup: <slozka>/results/fit_<index>.json a fit_<index>.png (hrany modelu promitnute do leveho IR).
 
 Znamy limit: kdyz kamera vidi jen jednu rovnou plochu, posun v jeji rovine a natoceni kolem normaly
-nejsou urcene (viz docs/LOG.md 2026-12-01). Nejblizsi body se hledaji hrubou silou, ~1 min na start.
+nejsou urcene (viz docs/LOG.md 2026-12-01). Spravny vysledek najde jen start do ~50 mm od spravne polohy
+podel delky, proto --shifts po 50 mm. Nejblizsi body hrubou silou, 25-50 s na par.
+Na sikmych plochach zhorsuje zpresneni disparity oknem vysledek, pouzit --refine 0 (LOG 2026-12-02).
 
 Spusteni:
   python tools/experimental/fit_stl.py captures/20261201_144146_prazec --index 7 --bbox 200,300,1110,560
+  python tools/experimental/fit_stl.py captures/20261202_142250_prazec_sikmo --index 7 --bbox 520,230,930,570       --up 0.08,-0.82,-0.56 --model-up x --iso 3,40 --refine 0 \n      --shifts=-300,-250,-200,-150,-100,-50,0,50,100,150,200,250,300
 """
 import argparse
 import json
@@ -38,6 +43,13 @@ def parse_args():
     p.add_argument("--model", type=Path, default=ROOT / "test_object" / "test_object_model.stl")
     p.add_argument("--bbox", default="0,0,99999,99999", help="x0,y0,x1,y1 oblast objektu v levem IR")
     p.add_argument("--min-offset", type=float, default=30, help="mm pred rovinou pozadi, vychozi: %(default)s")
+    p.add_argument("--model-up", choices=("x", "z"), default="z",
+                   help="osa modelu, ktera miri nahoru (--up): z = objekt lezi na plose, x = na boku, vychozi: %(default)s")
+    p.add_argument("--shifts", default="0",
+                   help="posuny startu podel delky v mm, napr. -300,-150,0,150,300, vychozi: %(default)s")
+    p.add_argument("--refine", type=int, default=41, help="okno zpresneni disparity v px (0 = bez), vychozi: %(default)s")
+    p.add_argument("--iso", default="5,25",
+                   help="izolovany bod: k-ty soused dal nez d mm, 'k,d', vychozi: %(default)s (sikmy pohled: 3,40)")
     p.add_argument("--samples", type=int, default=40000, help="bodu na povrchu modelu")
     p.add_argument("--up", default="0,-1,0", help="priblizny smer 'nahoru' objektu v kamere, vychozi: %(default)s")
     return p.parse_args()
@@ -122,7 +134,8 @@ def main():
                         fx * base / 4000, fx * base / 400, 1.0, 0.6)
     px = left[il]
     rr = right[ir].copy()
-    rr[:, 0] += D.refine_disparity(img_l, img_r, px, rr, 41)
+    if args.refine:
+        rr[:, 0] += D.refine_disparity(img_l, img_r, px, rr, args.refine)
     xyz, _ = D.triangulate(px, rr, fx, cx, cy, base)
 
     n_bg, d_bg, mask_bg = D.ransac_plane(xyz, 8)
@@ -134,7 +147,8 @@ def main():
     pts = xyz[obj]
     dist = np.linalg.norm(pts[:, None] - pts[None], axis=2)
     np.fill_diagonal(dist, 1e9)
-    pts = pts[np.sort(dist, 1)[:, 5] < 25]
+    iso_k, iso_d = int(args.iso.split(",")[0]), float(args.iso.split(",")[1])
+    pts = pts[np.sort(dist, 1)[:, iso_k] < iso_d]
     print(f"Body: celkem {len(xyz)}, pozadi {mask_bg.sum()}, objekt {obj.sum()} -> po odstraneni izolovanych {len(pts)}")
 
     tri = load_stl(args.model)
@@ -147,22 +161,40 @@ def main():
     y_ax /= np.linalg.norm(y_ax)
     z_ax = up - y_ax * (up @ y_ax)
     z_ax /= np.linalg.norm(z_ax)
-    x_ax = np.cross(y_ax, z_ax)
+    coarse = np.random.default_rng(1).choice(len(model), min(len(model), 8000), replace=False)
+    shifts = [float(v) for v in args.shifts.split(",")]
     starts = []
+    # jen vlastni rotace (det +1): dve orientace kolem svisle osy (symetrie 180 st), zadne zrcadleni
     for sy in (1, -1):
-        for sx in (1, -1):
-            rot = np.column_stack([x_ax * sx * sy, y_ax * sy, z_ax])
-            rot_f, t_f = rot, c - rot @ model.mean(0)
-            for trim in TRIMS:
-                rot_f, t_f, r = icp(pts, model, normals, rot_f, t_f, 15, trim)
-            inl = np.abs(r) < 5
-            rms = float(np.sqrt((r[inl] ** 2).mean())) if inl.any() else float("nan")
-            starts.append({"sx": sx, "sy": sy, "inliers": float(inl.mean()), "rms": rms, "rot": rot_f, "t": t_f, "r": r})
-            print(f"start sx={sx:+d} sy={sy:+d}: inlieru {inl.mean() * 100:.0f} %, RMS {rms:.2f} mm")
-    best = max(starts, key=lambda s: s["inliers"])
+        if args.model_up == "z":
+            rot = np.column_stack([np.cross(y_ax * sy, z_ax), y_ax * sy, z_ax])
+        else:  # osa x modelu nahoru, osa z modelu vodorovne napric
+            rot = np.column_stack([z_ax, y_ax * sy, np.cross(z_ax, y_ax * sy)])
+        assert np.linalg.det(rot) > 0
+        for sh in shifts:
+            rot_f, t_f = rot, c + y_ax * sh - rot @ model.mean(0)
+            for trim in TRIMS[:-1]:  # hrube: ridsi model
+                rot_f, t_f, r = icp(pts, model[coarse], normals[coarse], rot_f, t_f, 15, trim)
+            inl = np.abs(r) < 10
+            starts.append({"sy": sy, "shift": sh, "inliers": float(inl.mean()), "rot": rot_f, "t": t_f})
+            print(f"start sy={sy:+d} posun {sh:+.0f}: hrube inlieru (10 mm) {inl.mean() * 100:.0f} %")
+    starts.sort(key=lambda s_: -s_["inliers"])
+    for st in starts[:3]:  # jemne: plny model pro 3 nejlepsi
+        rot_f, t_f = st["rot"], st["t"]
+        for trim in TRIMS[-3:]:
+            rot_f, t_f, r = icp(pts, model, normals, rot_f, t_f, 15, trim)
+        inl = np.abs(r) < 5
+        st.update(rot=rot_f, t=t_f, r=r, inliers=float(inl.mean()),
+                  rms=float(np.sqrt((r[inl] ** 2).mean())) if inl.any() else float("nan"))
+        print(f"jemne sy={st['sy']:+d} posun {st['shift']:+.0f}: inlieru {inl.mean() * 100:.0f} %, RMS {st['rms']:.2f} mm")
+    starts = starts[:3] + [dict(s_, rms=float("nan"), r=None) for s_ in starts[3:]]
+    best = max(starts[:3], key=lambda s: s["inliers"])
     rot, t, r = best["rot"], best["t"], best["r"]
     inl = np.abs(r) < 5
     q = (pts - t) @ rot
+    if not inl.any():
+        print("Fit selhal: zadny bod modelu do 5 mm")
+        return 1
     elapsed = time.perf_counter() - t0
 
     out = args.folder / "results"
@@ -176,7 +208,7 @@ def main():
                 "rotation_model_to_camera": rot.round(6).tolist(), "translation_mm": t.round(3).tolist()},
         "coverage_model_mm": {ax: [round(float(v), 1) for v in np.percentile(q[inl, i], [1, 99])]
                               for i, ax in enumerate("xyz")},
-        "starts": [{k_: s[k_] for k_ in ("sx", "sy", "inliers", "rms")} for s in starts],
+        "starts": [{k_: s[k_] for k_ in ("sy", "shift", "inliers", "rms")} for s in starts],
         "time_s": round(elapsed, 1),
     }
     (out / f"{stem}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")

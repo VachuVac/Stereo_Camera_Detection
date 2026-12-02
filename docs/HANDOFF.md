@@ -1,6 +1,6 @@
 # Předání práce mezi sezeními
 
-Stav k 2026-12-01, konec první pracovní session. **Nová session začíná tady**, pak [SHRNUTI.md](SHRNUTI.md) (co víme), [TASKS.md](TASKS.md) (otevřené úkoly) a horní záznamy [LOG.md](LOG.md). Celý plán: [PLAN.md](PLAN.md). Pravidla pro agenta: [../CLAUDE.md](../CLAUDE.md).
+Stav k 2026-12-02, druhá pracovní session. **Nová session začíná tady**, pak [SHRNUTI.md](SHRNUTI.md) (co víme), [TASKS.md](TASKS.md) (otevřené úkoly) a horní záznamy [LOG.md](LOG.md). Celý plán: [PLAN.md](PLAN.md). Pravidla pro agenta: [../CLAUDE.md](../CLAUDE.md).
 
 ## 1. O co jde
 
@@ -23,34 +23,27 @@ Hotovo (detail v SHRNUTI.md a LOG.md):
 - **K2** vzor projektoru: krabice i beton, pracovní nastavení **360 mW, 12 ms** (beton, rozsvíceno), 8 ms při světlých plochách.
 - **K3** `tools/dots3d.py`: 3D body vzoru, zeď na 0,87 m RMS 1,9 mm, lokální šum 0,85 mm, shoda s vestavěnou hloubkou 0,6 mm.
 - **První fit STL** (`tools/experimental/fit_stl.py`) na testovacím objektu, kamera viděla jen jeho velkou plochu: RMS 0,9 mm, ale posun v rovině plochy a natočení kolem její normály neurčené.
+- **Fit ze tří stran** (2026-12-02, kamera …764 šikmo): poloha určená ve všech osách, RMS 1,4–1,7 mm, opakovatelnost středu 0,43 mm a natočení 0,23° (1σ). Bez zpřesnění disparity, okno na šikmých plochách škodí.
 
-## 4. Další krok: fit z pohledu na tři strany testovacího objektu
+## 4. Další krok
 
-**Proč:** z jedné rovné plochy nelze určit polohu v její rovině (LOG.md 2026-12-01). Body na boku a čele ji určí.
+Pohled na tři strany je hotový (LOG.md 2026-12-02). Otevřené z něj, navržené pořadí:
+1. **Zeptat se uživatele**, které čelo objektu bylo ke kameře v `20261202_142250_prazec_sikmo` (poznámka zůstala „...“). Bez toho je poloha jen až na otočení o 180°.
+2. Rozbor zbytků fitu po plochách modelu (čelo, bok, horní plocha, hrany): kde je 20 % bodů mimo 5 mm, proč RMS 1,5 mm místo ~1 mm.
+3. Zpřesnění disparity se sklonem plochy (nebo menší okno), aby šikmé plochy nebyly horší než bez zpřesnění.
+4. Robustní start fitu (teď posuny po 50 mm, 26 startů) a zrychlení (KD-strom), pak převod do `tools/`.
 
-**U kamery (uživatel), přesně tento postup pošli/připomeň:**
-1. Kameru 341522302751 dát šikmo nad roh objektu tak, aby byla vidět velká plocha s obrysem rybí kosti, jeden dlouhý bok a jedno čelo, každá ideálně natočená ~30–45° ke kameře. Vzdálenost ~0,7–1 m, nic do 50 cm od kamery.
-2. Náhled, kontrola že tečky jsou na všech třech plochách a nejsou červené:
-   `python tools/capture_ir.py --serial 341522302751 --preview --height 720 --laser-power 360 --exposure 12000 --test sikmo_nahled --note "..."`
-3. Série: `python tools/capture_ir.py --serial 341522302751 --test prazec_sikmo --height 720 --depth --laser-power 360 --exposure 8000,12000 -n 5 --note "testovaci objekt, kamera sikmo, tri strany, Z ~..."`
-4. Zkopírovat `captures\..._prazec_sikmo` na server, poslat výpis.
-
-**Na serveru (agent):**
-1. Prohlédnout snímek (mřížka souřadnic) a určit `--bbox` objektu v levém IR. Pozor na orientaci scény: co je podlaha a co zeď, nespoléhat na odhad, ověřit mapou hloubek.
-2. `python tools/dots3d.py captures/<..._prazec_sikmo> --index <12 ms pár>`
-3. `python tools/experimental/fit_stl.py captures/<...> --index <i> --bbox x0,y0,x1,y1 [--up ...]`; `--up` je přibližný směr „nahoru“ objektu v souřadnicích kamery (x vpravo, y dolů, z dopředu), u šikmého pohledu ho odhadnout ze scény.
-4. Vyhodnotit: `coverage_model_mm` v `results/fit_<i>.json` musí mít body na všech třech osách modelu (x: boky −70..88, y: čela 0..775, z: plochy 0..103). Opakovatelnost polohy přes páry stejné expozice (posun a natočení mezi páry). Zkontrolovat obrázek `results/fit_<i>.png` (hrany modelu na objektu).
-5. Rozpoznat symetrii 180°: více startů může dát stejně dobrý fit v otočené poloze. Bez referenčních značek ji nelze rozhodnout; zapsat, kolik startů skončilo ve které poloze.
-6. Zapsat do LOG.md, SHRNUTI.md, TASKS.md, commit.
+Fit ze tří stran, jak byl spuštěn:
+`python tools/experimental/fit_stl.py captures/20261202_142250_prazec_sikmo --index <i> --bbox 520,230,930,570 --up 0.08,-0.82,-0.56 --model-up x --iso 3,40 --refine 0 --shifts=-300,-250,-200,-150,-100,-50,0,50,100,150,200,250,300`
+a `python tools/experimental/fit_compare.py captures/20261202_142250_prazec_sikmo --model-up x`. `--up` je normála podlahy z `dots3d` (pole `plane.normal` v `results/dots3d_<i>.json`), `--model-up x` když objekt leží na boku.
 
 ## 5. Potom (navržené pořadí, uživatel může změnit)
 
-1. `fit_stl.py` zrychlit (nejbližší body hrubou silou ~1 min/start; KD-strom z OpenCV `cv2.flann` nebo mřížka) a převést z `experimental/` do `tools/`.
-2. `dots3d.py`: odfiltrovat chybná spárování (~2 %), zrychlit zpřesnění (1,4–1,7 s), ověřit chování okna 41 px na hranách.
-3. Ověřeně rovná deska: oddělit tvar zdi od systematiky kamery.
-4. Fáze 0–2 plánu: měřicí setup (dorazy, referenční značky laserem tištěné, tuhý profil), druhá D457 současně, ChArUco kalibrace externího páru.
-5. Fáze 3a: simulace z STL (testovací objekt i W49) pro predikci přesnosti v geometrii linky.
-6. Metadata snímků na Windows (skutečná expozice, laser), Y16 režim, jen když bude potřeba.
+1. `dots3d.py`: odfiltrovat chybná spárování (~2 %), zrychlit zpřesnění (1,4–1,7 s), ověřit chování okna 41 px na hranách.
+2. Ověřeně rovná deska: oddělit tvar zdi od systematiky kamery.
+3. Fáze 0–2 plánu: měřicí setup (dorazy, referenční značky laserem tištěné, tuhý profil), druhá D457 současně, ChArUco kalibrace externího páru.
+4. Fáze 3a: simulace z STL (testovací objekt i W49) pro predikci přesnosti v geometrii linky.
+5. Metadata snímků u kamery …751, Y16 režim, jen když bude potřeba.
 
 ## 6. Nástroje
 
@@ -62,7 +55,8 @@ Hotovo (detail v SHRNUTI.md a LOG.md):
 | `tools/capture_ir.py` | notebook | náhled (`+`/`-` expozice ×1,4, `e` emitor, `g`/`G` gain, `s` uložit, `q` konec) nebo série emitor × expozice; `--depth` i vestavěná hloubka (jen s `--height 720`); výchozí laser 360 mW | ověřeno |
 | `tools/common.py` | oba | společné funkce (kamera, kalibrace, nastavení, složky) | |
 | `tools/dots3d.py` | server | 3D body vzoru z páru, `.ply`, rovina RANSAC | ověřeno |
-| `tools/experimental/fit_stl.py` | server | segmentace objektu + ICP proti STL, overlay hran | první verze, pomalá |
+| `tools/experimental/fit_stl.py` | server | segmentace objektu + ICP proti STL, overlay hran; `--model-up`, `--shifts`, `--refine`, `--iso` | ověřeno na 3 stranách, pomalý, křehký start |
+| `tools/experimental/fit_compare.py` | server | opakovatelnost polohy modelu mezi páry, symetrie 180° | ověřeno |
 | `tools/experimental/dot_contrast.py` | server | kontrast teček v sérii, i po oblastech | ověřeno |
 | `tools/stream*.py`, `smoke_test.py` | notebook | starší živé náhledy RGB+hloubka | původní |
 | `tools/legacy/` | – | YOLO detekce, nahrávání .db3, mimo plán | neupravovat |
@@ -78,6 +72,7 @@ Hotovo (detail v SHRNUTI.md a LOG.md):
 | `20261201_141738_beton_nahled`, `..._141833_beton_emitor` | K2b malý kus betonu (x 658–694, y 458–592), 360 mW, 2–33 ms |
 | `20261201_142812_deska` | K3 zeď + beton, 1280×720 + vestavěná hloubka, 6 a 8 ms (páry 5–9 = 8 ms) |
 | `20261201_144111_pražec_nahled`, `..._144146_prazec` | testovací objekt, jedna plocha, 1280×720 + hloubka, 8 a 12 ms (páry 5–9 = 12 ms), objekt bbox 200,300,1110,560 |
+| `20261202_142105_sikmo_nahled`, `20261202_142250_prazec_sikmo` | kamera …764, testovací objekt na boku šikmo shora, tři strany, 8 ms (0–4) a 12 ms (5–9), bbox 520,230,930,570 |
 
 Výsledky zpracování jsou v `results/` uvnitř složek. V `meta.json` je u každého snímku nastavení a tovární kalibrace.
 
@@ -87,10 +82,11 @@ Výsledky zpracování jsou v `results/` uvnitř složek. V `meta.json` je u ka�
 - Kontrola kódu: `python -m pyflakes` ze systémového Pythonu serveru (v prostředí `beton` není).
 - **Nikdy neukončovat procesy hromadně** (`taskkill /IM python.exe`): na serveru běží i cizí procesy.
 - Pracovní (scratchpad) složka agenta se mezi sezeními nezachová: vše užitečné patří do repozitáře.
-- Na Windows nechodí metadata snímků RealSense (chybí registrace metadat); nastavení se zapisuje z `get_option`. Při autoexpozici `get_option(exposure)` nevrací skutečnou expozici.
+- Metadata snímků RealSense na Windows: kamera …764 je vrací, …751 ne; nastavení se zapisuje i z `get_option`. Při autoexpozici `get_option(exposure)` nevrací skutečnou expozici.
 - Vestavěná hloubka D457 umí max. 1280×720 a musí mít stejné rozlišení jako IR, proto `--height 720` s `--depth`.
 - Při snímání série jdou páry po ~3 snímcích (ukládání PNG), ne po sobě.
 - Názvy testů psát bez diakritiky (`--test`), složka `pražec_nahled` vznikla omylem.
+- Rotace startů fitu musí mít det +1 (do 2026-12-02 byla polovina zrcadlová a zrcadlový model se do symetrického objektu vešel).
 - Interpretace scény: kamera může stát zboku i shora; podlahu a zeď rozlišit podle hloubek a ptát se uživatele, ne odhadovat.
 
 ## 9. Otevřené otázky (z PLAN.md a z práce)
