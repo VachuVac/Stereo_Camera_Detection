@@ -46,7 +46,7 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 - [x] Symetrie 180°: model je souměrný ve všech osách, čela geometrie nerozliší; horní strana odlitku byla ke kameře vpravo dole (uživatel). Konec označit značkou (fáze 0)
 - [x] Rozbor odchylek (`fit_residuals.py`, grafy): odlehlé body = pozadí ve výřezu + řídký vzdálený konec; znovu-segmentace → 93–96 % do 5 mm; RMS roste se Z (viz LOG.md)
 - [ ] Vážit body ve fitu podle očekávaného šumu (∝ Z²), ověřit vliv na opakovatelnost natočení (teď 0,34°)
-- [ ] Shluk +8–10 mm na boku v y ≈ 560 mm: změřit odlitek (kde začíná rozšíření od čela), porovnat s modelem
+- [ ] Shluk +8–10 mm na boku v y ≈ 560 mm: uživatel změří odlitek podle obrázku `captures/20261202_142250_prazec_sikmo/results/mereni_odlitku.png` (A–D od čel po horní hraně, E tloušťka středu; model A = C = 260, B = D = 175, E = 50 mm), porovnat s modelem
 - [ ] Zpřesnění disparity se sklonem plochy (okno teď na šikmých plochách škodí)
 - [ ] Robustní počáteční poloha (teď jen start do ±50 mm podélně, posuny po 50 mm)
 - [x] Segmentace a fit v `tools/experimental/fit_stl.py` (ověřeno, stejné výsledky)
