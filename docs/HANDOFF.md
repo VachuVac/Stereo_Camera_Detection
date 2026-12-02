@@ -83,7 +83,7 @@ Výsledky zpracování jsou v `results/` uvnitř složek. V `meta.json` je u ka�
 - Kontrola kódu: `python -m pyflakes` ze systémového Pythonu serveru (v prostředí `beton` není).
 - **Nikdy neukončovat procesy hromadně** (`taskkill /IM python.exe`): na serveru běží i cizí procesy.
 - Pracovní (scratchpad) složka agenta se mezi sezeními nezachová: vše užitečné patří do repozitáře.
-- Metadata snímků RealSense na Windows: kamera …764 je vrací, …751 ne; nastavení se zapisuje i z `get_option`. Při autoexpozici `get_option(exposure)` nevrací skutečnou expozici.
+- Metadata snímků RealSense na Windows: uživatel je na notebooku 2026-12-02 povolil, od té doby chodí (`actual_exposure`, `frame_laser_power`, čítače L/P); nastavení se zapisuje i z `get_option`. Při autoexpozici `get_option(exposure)` nevrací skutečnou expozici.
 - Vestavěná hloubka D457 umí max. 1280×720 a musí mít stejné rozlišení jako IR, proto `--height 720` s `--depth`.
 - Při snímání série jdou páry po ~3 snímcích (ukládání PNG), ne po sobě.
 - Názvy testů psát bez diakritiky (`--test`), složka `pražec_nahled` vznikla omylem.

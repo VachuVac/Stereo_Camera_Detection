@@ -8,7 +8,7 @@ Stav k 2026-12-02. Podrobnosti a data ke každému bodu jsou v [LOG.md](LOG.md),
 - **Y8 je továrně rektifikovaný:** intrinsiky L = P, zkreslení 0, posun L→P jen v X. Základna 95,06 mm (…751) a 95,02 mm (…764), fx = 655,66 px pro 1280×800 → pixel 1,53 mm na 1 m.
 - Aktualizace FW kalibraci nezměnila (bit po bitu shodná).
 - IR režimy: Y8 1280×800 @ 15/30, 1280×720 @ 5/15/30, menší až 90 FPS; Y16 jen 1280×800 a 640×400 @ 15/25. Vestavěná hloubka max. 1280×720.
-- Teploty kamera přes SDK nevrací. Metadata snímků (skutečná expozice, výkon laseru) na Windows vrací kamera **…764**, kamera …751 ne. Při autoexpozici `get_option(exposure)` nevrací skutečnou hodnotu → snímat s ruční expozicí.
+- Teploty kamera přes SDK nevrací. Metadata snímků (skutečná expozice, výkon laseru) na Windows chodí **od 2026-12-02, kdy je uživatel na notebooku povolil** (dříve chyběla registrace metadat); v sérii `20261202_142250_prazec_sikmo` jsou ve všech snímcích konstantní a shodná s nastavením. Při autoexpozici `get_option(exposure)` nevrací skutečnou hodnotu → snímat s ruční expozicí.
 
 ## Vzor projektoru (K2)
 - Vestavěný emitor D457 dává v záběru ~5 400 teček, rozteč ~14 px (na 1 m ~2 cm). Vypnutí emitoru vzor odstraní.
