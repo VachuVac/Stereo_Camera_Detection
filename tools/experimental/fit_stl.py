@@ -35,6 +35,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import dots3d as D  # noqa: E402
+from capture_meta import camera, load_meta  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 TRIMS = (80, 40, 20, 10, 5)
@@ -47,6 +48,8 @@ def parse_args():
                    help="index paru, nebo vic paru 0,1,2: kazda tecka = median 3D polohy pres snimky (objekt stoji)")
     p.add_argument("--center", choices=("box5", "gauss"), default="gauss",
                    help="stred tecky (dots3d.detect_dots), vychozi: %(default)s")
+    p.add_argument("--serial", help="kamera ve slozce se 2 kamerami, vychozi: prvni (A)")
+    p.add_argument("--zmin", type=float, default=400, help="nejblizsi bod v mm (maketa: 250), vychozi: %(default)s")
     p.add_argument("--suffix", default="", help="pripona vystupnich souboru (varianty), napr. _w700")
     p.add_argument("--weight-z0", type=float, default=0,
                    help="vaha bodu (z0/Z)^2 podle ocekavaneho sumu (sigma ~ Z^2), z0 v mm; 0 = bez vah, vychozi: %(default)s")
@@ -141,15 +144,14 @@ def vystupy_dir(folder, detail=False):
     return out
 
 
-def camera_params(folder):
-    """Seriove cislo a (fx, cx, cy, zakladna mm) leveho IR z meta.json."""
-    meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
-    serial, cam = next(iter(meta["cameras"].items()))
+def camera_params(folder, serial=None):
+    """Seriove cislo a (fx, cx, cy, zakladna mm) leveho IR z meta.json; bez serial prvni kamera."""
+    serial, cam = camera(load_meta(folder), serial)
     k = cam["intrinsics"]["ir1"]
     return serial, (k["fx"], k["ppx"], k["ppy"], abs(cam["extrinsics_ir1_to_ir2"]["translation_m"][0]) * 1000)
 
 
-def frame_points(folder, serial, idx, cam, refine, center="gauss"):
+def frame_points(folder, serial, idx, cam, refine, center="gauss", zmin=400):
     """3D body vzoru z jednoho paru: (px v levem IR, xyz mm). cam = (fx, cx, cy, zakladna mm)."""
     fx, cx, cy, base = cam
     im_l = cv2.imread(str(folder / f"{serial}_ir1_{idx:03d}.png"), cv2.IMREAD_GRAYSCALE)
@@ -157,7 +159,7 @@ def frame_points(folder, serial, idx, cam, refine, center="gauss"):
     left, _ = D.detect_dots(im_l, 8, center)
     right, _ = D.detect_dots(im_r, 8, center)
     il, ir, _ = D.match(left, right, D.patches(im_l, left), D.patches(im_r, right),
-                        fx * base / 4000, fx * base / 400, 1.0, 0.6)
+                        fx * base / 4000, fx * base / zmin, 1.0, 0.6)
     px = left[il]
     rr = right[ir].copy()
     if refine:
@@ -180,16 +182,12 @@ def track_dots(px0, others, tol=1.5):
 
 def main():
     args = parse_args()
-    meta = json.loads((args.folder / "meta.json").read_text(encoding="utf-8"))
-    serial, cam = next(iter(meta["cameras"].items()))
-    k = cam["intrinsics"]["ir1"]
-    fx, cx, cy = k["fx"], k["ppx"], k["ppy"]
-    base = abs(cam["extrinsics_ir1_to_ir2"]["translation_m"][0]) * 1000
+    serial, (fx, cx, cy, base) = camera_params(args.folder, args.serial)
     indices = [int(v) for v in str(args.index).split(",")]
     t0 = time.perf_counter()
     frames = []
     for idx in indices:
-        frames.append(frame_points(args.folder, serial, idx, (fx, cx, cy, base), args.refine, args.center))
+        frames.append(frame_points(args.folder, serial, idx, (fx, cx, cy, base), args.refine, args.center, args.zmin))
     img_l = cv2.imread(str(args.folder / f"{serial}_ir1_{indices[0]:03d}.png"), cv2.IMREAD_GRAYSCALE)
     px, xyz = frames[0]
     if len(frames) > 1:
@@ -311,7 +309,7 @@ def main():
                         rot=rot, t=t, plane=np.append(n_bg, d_bg), bbox=np.array([x0, y0, x1, y1]))
 
     view = cv2.cvtColor(img_l, cv2.COLOR_GRAY2BGR)
-    kmat = np.array([[fx, 0, cx], [0, k["fy"], cy], [0, 0, 1]])
+    kmat = np.array([[fx, 0, cx], [0, fx, cy], [0, 0, 1]])  # D457 rektifikovane: fy = fx
     edges = sharp_edges(tri).reshape(-1, 3) @ rot.T + t
     uv = edges @ kmat.T
     uv = uv[:, :2] / uv[:, 2:3]

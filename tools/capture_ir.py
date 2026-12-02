@@ -27,11 +27,11 @@ import cv2
 import numpy as np
 import pyrealsense2 as rs
 
-from common import (IR_FORMATS, IR_OPTIONS, TEMPERATURES, camera_info, find_device, frame_metadata,
-                    ir_calibration, new_capture_folder, read_options, set_option)
+from common import (IR_FORMATS, IR_OPTIONS, SETTLE_FRAMES, TEMPERATURES, apply_ir as apply, camera_info,
+                    find_device, frame_metadata, image_stats, ir_calibration, new_capture_folder, read_options,
+                    wait_pair)
 
 EXPOSURE_STEP = 2 ** 0.5  # dva kroky = dvojnasobek
-SETTLE_FRAMES = 10  # po zmene expozice nebo emitoru se nastaveni projevi az po nekolika snimcich
 WINDOW = "IR levy | pravy"
 WHITE, BLACK, RED = (255, 255, 255), (0, 0, 0), (0, 0, 255)
 
@@ -65,11 +65,6 @@ def parse_args():
     p.add_argument("-n", "--count", type=int, default=3, help="paru na kazde nastaveni")
     p.add_argument("--note", default="", help="poznamka do meta.json (co je ve scene, vzdalenost)")
     return p.parse_args()
-
-
-def image_stats(image):
-    top = 65535 if image.dtype == np.uint16 else 255
-    return {"mean": round(float(image.mean()), 1), "saturated_pct": round(100 * float((image >= top).mean()), 3)}
 
 
 class Session:
@@ -114,26 +109,6 @@ class Session:
 
     def write(self):
         (self.folder / "meta.json").write_text(json.dumps(self.meta, indent=2), encoding="utf-8")
-
-
-def wait_pair(pipe, skip=0):
-    """Levy IR, pravy IR a hloubka (None, kdyz neni zapnuta) ze stejne sady snimku."""
-    for _ in range(skip):
-        pipe.wait_for_frames(5000)
-    while True:
-        frames = pipe.wait_for_frames(5000)
-        left, right = frames.get_infrared_frame(1), frames.get_infrared_frame(2)
-        if left and right:
-            return left, right, frames.get_depth_frame() or None
-
-
-def apply(sensor, exposure, gain, emitter, laser_power):
-    set_option(sensor, "enable_auto_exposure", 0)
-    set_option(sensor, "exposure", exposure)
-    set_option(sensor, "gain", gain)
-    set_option(sensor, "emitter_enabled", 1 if emitter == "on" else 0)
-    if emitter == "on":
-        set_option(sensor, "laser_power", laser_power)
 
 
 def describe(sensor):

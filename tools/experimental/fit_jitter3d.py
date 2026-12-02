@@ -26,6 +26,7 @@ import numpy as np  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fit_stl import camera_params, frame_points, load_stl, track_dots, vystupy_dir  # noqa: E402
+from capture_meta import frame_settings, load_meta  # noqa: E402
 from fit_view3d import render, simplify  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -40,6 +41,8 @@ def parse_args():
     p.add_argument("--center", choices=("box5", "gauss"), default="gauss",
                    help="stred tecky jako ve fitu, vychozi: %(default)s")
     p.add_argument("--suffix", default="", help="pripona vystupu, napr. _gauss")
+    p.add_argument("--serial", help="kamera ve slozce se 2 kamerami, vychozi: prvni (A)")
+    p.add_argument("--zmin", type=float, default=400, help="nejblizsi bod v mm, vychozi: %(default)s")
     p.add_argument("--jump", type=float, default=5.0, help="skokan: rozpeti nad tolik mm, vychozi: %(default)s")
     p.add_argument("--vmax", type=float, default=3.0, help="horni mez barevne skaly sigma [mm], vychozi: %(default)s")
     p.add_argument("--model", type=Path, default=ROOT / "test_object" / "test_object_model.stl")
@@ -50,14 +53,14 @@ def main():
     args = parse_args()
     res = args.folder / "results"
     vy = vystupy_dir(args.folder)
-    serial, cam = camera_params(args.folder)
+    serial, cam = camera_params(args.folder, args.serial)
     fx, _, _, base = cam
     d = np.load(res / f"fit_{args.ref}_points.npz")
     used = (d["label"] == 4) & (np.abs(d["resid"]) < 900)
     px_ref, rot, t = d["px"][used], d["rot"], d["t"]
 
     indices = [int(v) for v in args.index.split(",")]
-    frames = [frame_points(args.folder, serial, i, cam, args.refine, args.center) for i in indices]
+    frames = [frame_points(args.folder, serial, i, cam, args.refine, args.center, args.zmin) for i in indices]
     stack = track_dots(px_ref, frames)  # (snimky, tecky, 3)
     seen = np.isfinite(stack[:, :, 2]).sum(0)
     ok = seen >= max(3, (len(indices) + 1) // 2)
@@ -92,8 +95,8 @@ def main():
     center = (verts.min(0) + verts.max(0)) / 2
     cam_m = -rot.T @ t
     cam_up = rot.T @ np.array([0.0, -1.0, 0.0])
-    exps = sorted({json.loads((args.folder / "meta.json").read_text(encoding="utf-8"))["frames"][i]["settings"]["exposure"] / 1000
-                   for i in indices})
+    meta = load_meta(args.folder)
+    exps = sorted({frame_settings(meta["frames"][i], serial)["exposure"] / 1000 for i in indices})
     title = (f"{args.folder.name}, snimky {args.index} ({', '.join(f'{e:g}' for e in exps)} ms): kolisani tecek mezi snimky, "
              f"{ok.sum()} tecek, sigma median {np.median(s):.2f} mm, skokanu (rozpeti > {args.jump:g} mm) {jp.sum()}")
     stem = vy / f"jitter_{args.ref}{args.suffix}"

@@ -27,7 +27,7 @@ Hotovo (detail v SHRNUTI.md a LOG.md):
 
 ## 4. Další krok
 
-**Směr od 2026-12-02 (PLAN.md oddíl 2a):** zmenšená maketa rámu se 2 kamerami proti sobě; ověřit rušení projektorů (případně střídání po snímcích); výstupem je střed díry pro šroub s přesností ~5 mm; objekt se změří 3D skenerem a fituje se sken; na měření je ~30 s. Úkoly v TASKS.md. Nová data teď uživatel naměřit nemůže.
+**Směr od 2026-12-02 (PLAN.md oddíl 2a):** zmenšená maketa rámu se 2 kamerami proti sobě; ověřit rušení projektorů (případně střídání po snímcích); výstupem je střed díry pro šroub s přesností ~5 mm; objekt se změří 3D skenerem a fituje se sken; na měření je ~30 s. Úkoly v TASKS.md. Rozměry makety, test rušení a návod u sestavy: [MAKETA.md](MAKETA.md). Připraveno: `capture_2cam.py`, ChArUco A3 (`vystupy/kalibrace/`). Čeká na uživatele: stavba makety, měření podle MAKETA.md oddíl 3.
 
 Pohled na tři strany je hotový (LOG.md 2026-12-02). Otevřené z něj, navržené pořadí:
 1. (vyřešeno) Symetrie 180°: model je souměrný ve všech osách, čela nejdou rozlišit; horní strana odlitku byla ke kameře vpravo dole = plocha z = 0 modelu. Na objektu nejsou žádné nálepky.
@@ -60,6 +60,9 @@ a `python tools/experimental/fit_compare.py captures/20261202_142250_prazec_sikm
 | `tools/ir_stream_test.py` | notebook | IR L+P N sekund, ztracené snímky, kalibrace, první pár | ověřeno |
 | `tools/capture_ir.py` | notebook | náhled (`+`/`-` expozice ×1,4, `e` emitor, `g`/`G` gain, `s` uložit, `q` konec) nebo série emitor × expozice; `--depth` i vestavěná hloubka (jen s `--height 720`); výchozí laser 360 mW | ověřeno |
 | `tools/common.py` | oba | společné funkce (kamera, kalibrace, nastavení, složky) | |
+| `tools/capture_2cam.py` | notebook | dvě D457 najednou, emitory AB/A/B/0, série nebo střídání po snímcích, náhled (`a`/`b` emitor, `s` uložit) | neověřeno s kamerami |
+| `tools/make_charuco.py` | server | tiskový soubor ChArUco (PDF/PNG v měřítku), deska v `common.CHARUCO` | ověřeno |
+| `tools/capture_meta.py` | server | čtení `meta.json` (1 i 2 kamery), volba kamery `--serial` | ověřeno |
 | `tools/dots3d.py` | server | 3D body vzoru z páru, `.ply`, rovina RANSAC | ověřeno |
 | `tools/experimental/fit_stl.py` | server | segmentace objektu + ICP proti STL, overlay hran; `--model-up`, `--shifts`, `--refine`, `--iso` | ověřeno na 3 stranách, pomalý, křehký start |
 | `tools/experimental/fit_compare.py` | server | opakovatelnost polohy modelu mezi páry, symetrie 180° | ověřeno |

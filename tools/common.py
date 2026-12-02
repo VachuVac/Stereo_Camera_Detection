@@ -2,6 +2,8 @@
 from datetime import datetime
 from pathlib import Path
 
+import cv2
+import numpy as np
 import pyrealsense2 as rs
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -9,6 +11,16 @@ CAPTURES = ROOT / "captures"
 IR_FORMATS = {"y8": rs.format.y8, "y16": rs.format.y16}
 TEMPERATURES = ("asic_temperature", "projector_temperature")
 IR_OPTIONS = ("enable_auto_exposure", "exposure", "gain", "emitter_enabled", "laser_power")
+SETTLE_FRAMES = 10  # po zmene expozice nebo emitoru se nastaveni projevi az po nekolika snimcich
+
+# ChArUco deska pro kalibraci kamer vuci sobe (tools/make_charuco.py ji tiskne, kalibrace ji cte)
+CHARUCO = {"squares": (11, 8), "square_mm": 32.0, "marker_mm": 24.0, "dictionary": "DICT_5X5_100"}
+
+
+def charuco_board(spec=CHARUCO):
+    """cv2.aruco.CharucoBoard podle spec, delky v mm."""
+    d = cv2.aruco.getPredefinedDictionary(getattr(cv2.aruco, spec["dictionary"]))
+    return cv2.aruco.CharucoBoard(tuple(spec["squares"]), spec["square_mm"], spec["marker_mm"], d)
 
 
 def enum_name(value):
@@ -88,6 +100,32 @@ def frame_metadata(frame):
         if frame.supports_frame_metadata(key):
             meta[name] = frame.get_frame_metadata(key)
     return meta
+
+
+def image_stats(image):
+    top = 65535 if image.dtype == np.uint16 else 255
+    return {"mean": round(float(image.mean()), 1), "saturated_pct": round(100 * float((image >= top).mean()), 3)}
+
+
+def wait_pair(pipe, skip=0):
+    """Levy IR, pravy IR a hloubka (None, kdyz neni zapnuta) ze stejne sady snimku."""
+    for _ in range(skip):
+        pipe.wait_for_frames(5000)
+    while True:
+        frames = pipe.wait_for_frames(5000)
+        left, right = frames.get_infrared_frame(1), frames.get_infrared_frame(2)
+        if left and right:
+            return left, right, frames.get_depth_frame() or None
+
+
+def apply_ir(sensor, exposure, gain, emitter, laser_power):
+    """Rucni expozice a gain, emitor "on" / "off"."""
+    set_option(sensor, "enable_auto_exposure", 0)
+    set_option(sensor, "exposure", exposure)
+    set_option(sensor, "gain", gain)
+    set_option(sensor, "emitter_enabled", 1 if emitter == "on" else 0)
+    if emitter == "on":
+        set_option(sensor, "laser_power", laser_power)
 
 
 def new_capture_folder(test):

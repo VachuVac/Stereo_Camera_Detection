@@ -26,6 +26,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from capture_meta import camera, frame_settings, load_meta
+
 PATCH = 11  # polovina okna pro NCC, okno 23 x 23 px: obsahuje i sousedni tecky, jejich usporadani je jednoznacne
 
 
@@ -33,6 +35,7 @@ def parse_args():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("folder", type=Path, help="slozka mereni v captures/")
     p.add_argument("--index", type=int, default=0, help="index paru, vychozi: %(default)s")
+    p.add_argument("--serial", help="kamera ve slozce se 2 kamerami, vychozi: prvni (A)")
     p.add_argument("--zmin", type=float, default=0.4, help="nejblizsi vzdalenost v m, vychozi: %(default)s")
     p.add_argument("--zmax", type=float, default=4.0, help="nejvzdalenejsi vzdalenost v m, vychozi: %(default)s")
     p.add_argument("--center", choices=("box5", "gauss"), default="gauss",
@@ -199,8 +202,8 @@ def write_ply(path, xyz, values):
 
 def main():
     args = parse_args()
-    meta = json.loads((args.folder / "meta.json").read_text(encoding="utf-8"))
-    serial, cam = next(iter(meta["cameras"].items()))
+    meta = load_meta(args.folder)
+    serial, cam = camera(meta, args.serial)
     k = cam["intrinsics"]["ir1"]
     if any(cam["intrinsics"]["ir1"][key] != cam["intrinsics"]["ir2"][key] for key in ("fx", "ppx", "ppy")):
         print("Pozor: intrinsiky L a P se lisi, snimky asi nejsou rektifikovane.", file=sys.stderr)
@@ -242,7 +245,7 @@ def main():
     cv2.imwrite(str(out / f"{stem}.png"), view)
 
     report = {
-        "source": {"folder": args.folder.name, "index": args.index, "serial": serial, "settings": frame["settings"]},
+        "source": {"folder": args.folder.name, "index": args.index, "serial": serial, "settings": frame_settings(frame, serial)},
         "params": {k_: v for k_, v in vars(args).items() if k_ not in ("folder",)},
         "calibration": {"fx": fx, "cx": cx, "cy": cy, "baseline_mm": baseline_mm},
         "dots": {"left": len(left), "right": len(right), "matched": int(len(il)),

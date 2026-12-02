@@ -17,6 +17,12 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-02 – Příprava na dvě kamery (bez měření)
+- Maketa rámu: měřítko 0,30 (775 / 2600 mm), kamery ~440 mm nad objektem, úhly jako na rámu ([MAKETA.md](MAKETA.md)).
+- `tools/capture_2cam.py`: dvě D457 najednou, stavy emitorů AB / A / B / 0, série nebo střídání po snímcích, náhled. Na serveru bez kamer ověřen jen start a chybová hláška; ověří se u sestavy.
+- `tools/make_charuco.py`: ChArUco 11 × 8 polí po 32 mm (352 × 256 mm, A3), `vystupy/kalibrace/charuco_11x8_32mm_A3.pdf`. Detekce na vygenerovaném obrázku: 70 rohů z 70.
+- Sdílené funkce snímání přesunuty do `tools/common.py`, čtení `meta.json` pro 1 i 2 kamery do `tools/capture_meta.py`; `dots3d.py`, `fit_stl.py`, `fit_jitter3d.py` mají `--serial` a `--zmin` (maketa je blíž než 0,4 m). Kontrola: fit páru 5 vyšel po úpravě shodně (96,1 %, RMS 1,482 mm, stejná poloha).
+
 ## 2026-12-02 – Kolísání teček mezi snímky, nový výpočet středu tečky
 - Data: `captures/20261202_142250_prazec_sikmo/`, 8 ms (páry 0–4) a 12 ms (páry 5–9). Čísla `results/jitter_<ref>.json`, `results/fit_<i>_g700.*`; obrázky `vystupy/20261202_142250_prazec_sikmo/` (nová složka, viz níže).
 - Otázka (uživatel): „přeskakuje“ kamera na stejném místě se vzdáleností? Nový nástroj `tools/experimental/fit_jitter3d.py`: každá tečka objektu se najde ve všech snímcích stejné scény (do 1,5 px v levém IR) a na STL modelu se zobrazí, jak moc se její změřená vzdálenost mění mezi snímky (σ, „skokan“ = rozpětí nad 5 mm). Nic se nefituje znovu.
