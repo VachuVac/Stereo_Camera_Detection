@@ -27,6 +27,8 @@ Hotovo (detail v SHRNUTI.md a LOG.md):
 
 ## 4. Další krok
 
+**Směr od 2026-12-02 (PLAN.md oddíl 2a):** zmenšená maketa rámu se 2 kamerami proti sobě; ověřit rušení projektorů (případně střídání po snímcích); výstupem je střed díry pro šroub s přesností ~5 mm; objekt se změří 3D skenerem a fituje se sken; na měření je ~30 s. Úkoly v TASKS.md. Nová data teď uživatel naměřit nemůže.
+
 Pohled na tři strany je hotový (LOG.md 2026-12-02). Otevřené z něj, navržené pořadí:
 1. (vyřešeno) Symetrie 180°: model je souměrný ve všech osách, čela nejdou rozlišit; horní strana odlitku byla ke kameře vpravo dole = plocha z = 0 modelu. Na objektu nejsou žádné nálepky.
 2. (hotovo 2026-12-02) Rozbor odchylek: `fit_residuals.py` kreslí grafy; znovu-segmentace `--regrow` → 93–96 % bodů do 5 mm; šum roste se Z. Další: vážit body podle Z, shluk v y ≈ 560 mm.

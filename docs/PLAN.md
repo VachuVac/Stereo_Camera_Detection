@@ -32,9 +32,25 @@ Experiment s dvěma D457 a testovacím objektem ověřuje **metodu**, ne hardwar
 
 Na měření teoreticky zbývá kolem ±4,5 mm. **Návrh cíle pro měření:** 3σ ≤ 2 mm v poloze hmoždinky a ≤ 0,5° v úhlu. Rezerva kryje neznámé vlivy na lince (vibrace, teplota, zakrytí). Výsledek se vždy uvádí jako dosažená hodnota, ne jen jako splněno/nesplněno.
 
-**Důsledek:** prioritou je rychlost (ideálně jeden snímek) a spolehlivost (zakrytí, sousedé, žádné chybné fity), ne desetiny milimetru. Reference s přesností ~0,5 mm stačí.
+**Aktualizace 2026-12-02:** na měření je ~30 s, rychlost tedy není omezení (viz 2a). Prioritou je spolehlivost a přesnost středu díry (~5 mm).
+
+**Původní důsledek (do 2026-12-02):** prioritou je rychlost (ideálně jeden snímek) a spolehlivost (zakrytí, sousedé, žádné chybné fity), ne desetiny milimetru. Reference s přesností ~0,5 mm stačí.
 
 **Latence od zastavení k poloze:** zatím neurčena. Experiment změří závislost chyby na počtu snímků a době výpočtu, hodnota se stanoví později.
+
+## 2a. Směr od 2026-12-02 (dohodnuto s uživatelem)
+
+1. **Zmenšená maketa rámu se 2 kamerami proti sobě.** Každá D457 vidí objekt z jedné strany (bok, čelo, horní plocha), mračna obou se spojí do jednoho fitu. Rozměry makety podle rámu (`media/ram.png`, ~1,46 m nad objektem), zmenšené na laboratoř.
+2. **Ruší se vzor projektorů dvou kamer?** Když svítí obě, každá vidí i tečky té druhé. Ověřit:
+   - obě svítí současně,
+   - svítí jen jedna, druhá snímá bez vlastního projektoru,
+   - střídání snímek po snímku (emitor jedné zapnout, druhé vypnout).
+   Jestli současné svícení vadí, svítí jen jedna, nebo se kamery střídají.
+3. **Co se měří:** poloha a natočení objektu ve všech osách. Z nich se počítá **střed díry pro šroub**. Požadovaná přesnost středu díry **~5 mm** (výchozí bod), robot si zbytek dohledá sám. Natočení stačí v míře, kterou 5 mm v poloze díry vyžaduje (pro díru 400 mm od středu objektu odpovídá 0,1° přibližně 0,7 mm).
+4. **Přesný model objektu:** testovací objekt se změří 3D skenerem. Fituje se tento sken, ne ideální STL z návrhu.
+5. **Cíl:** fitnout přesně změřený model na aktuální odlitek, určit jeho polohu a natočení a zjistit, jak skutečně vypadá (odchylky tvaru), aby robot navrtal šroub správně. **Na měření je ~30 s**, počet snímků ani fps nejsou omezení. Lze tedy průměrovat víc snímků a střídat projektory.
+
+Dosavadní stav (LOG 2026-12-02): jedna kamera, jeden snímek, opakovatelnost středu 0,19 mm a natočení 0,08° (1σ). Opakovatelnost je tedy hluboko pod 5 mm. Rozhodne **přesnost** (kalibrace, spojení dvou kamer, model), kterou ověří fáze 0 se známými posuny a referenčními značkami.
 
 ## 3. Výchozí stav
 
@@ -217,3 +233,8 @@ Nakonec potvrzovací měření nejlepší kombinace s plným počtem opakování
 | 2026-11-11 | Reference: posuvka, ocelové pravítko / metr, úhelník a dorazy. Bez koncových měrek. |
 | 2026-11-11 | Kalibrace na vytištěném ChArUco na tuhé desce. Kamery na tuhém profilu. Experiment v laboratoři. |
 | 2026-11-11 | Reálný pražec zatím není k dispozici, přenos na W49 se udělá simulací. |
+| 2026-12-02 | Další krok: zmenšená maketa rámu, 2 kamery proti sobě, mračna spojená do jednoho fitu (oddíl 2a). |
+| 2026-12-02 | Ověřit vzájemné rušení projektorů dvou kamer; při rušení svítí jen jedna, nebo se střídají snímek po snímku. |
+| 2026-12-02 | Výstup pro robota: střed díry pro šroub z polohy a natočení objektu, přesnost ~5 mm jako výchozí bod; zbytek dohledá robot. |
+| 2026-12-02 | Testovací objekt se změří 3D skenerem, fituje se změřený model. Cíl: poloha, natočení i skutečný tvar odlitku. |
+| 2026-12-02 | Čas na měření ~30 s: počet snímků a fps nejsou omezení (průměrování, střídání projektorů povoleno). |

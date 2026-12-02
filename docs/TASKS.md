@@ -56,6 +56,15 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 - [x] Segmentace a fit v `tools/experimental/fit_stl.py` (ověřeno, stejné výsledky)
 - [ ] Zrychlit fit (25–50 s na pár s 26 starty) a převést do `tools/`
 
+### Další fáze: dvě kamery proti sobě (schváleno 2026-12-02, PLAN.md 2a)
+- [ ] Zmenšená maketa rámu: navrhnout rozměry a polohy kamer (z `media/ram.png`), aby obě kamery viděly objekt každá ze své strany. Agent připraví návrh, staví uživatel.
+- [ ] Test rušení projektorů: obě svítí / jen A / jen B / střídání po snímcích, stejná scéna, 10 párů od každé varianty. Očekávání: při současném svícení víc teček a možná víc chybných spárování; měřítko = počet teček na objektu, podíl skokanů (`fit_jitter3d.py`), opakovatelnost fitu.
+- [ ] Snímací skript pro obě kamery současně (synchronizace, přepínání emitorů po snímcích), musí běžet i na Linuxu.
+- [ ] Kalibrace kamer vůči sobě (ChArUco na tuhé desce), tiskový soubor.
+- [ ] Fit jednoho modelu na spojená mračna obou kamer.
+- [ ] 3D sken testovacího objektu (uživatel) → model pro fit; porovnat se STL z návrhu.
+- [ ] Výstup fitu: střed díry pro šroub v souřadnicích sestavy; mapa odchylek tvaru odlitku od skenu.
+
 ## Potom (neřešit teď)
 - Externí pár ze dvou D457 + ChArUco kalibrace (fáze 2)
 - Simulace a fit STL (fáze 3a), může běžet souběžně
