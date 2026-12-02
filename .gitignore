@@ -5,6 +5,7 @@ captures/
 calib/
 test_object/
 media/
+vystupy/
 tools/legacy/models/
 *.db3
 *.mp4

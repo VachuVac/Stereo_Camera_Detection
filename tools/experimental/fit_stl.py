@@ -11,7 +11,7 @@ Postup:
   5. znovu-segmentace (--regrow): vsechny body do 10 mm od modelu, jemny fit znovu (vyradi pozadi
      v bbox, vrati body vyrazene filtrem izolovanych).
      Do 2026-12-02 byla polovina startu zrcadlova (det -1), vysledky s sx=-1 z 2026-12-01 neplatne.
-Vystup: <slozka>/results/fit_<index>.json, fit_<index>.png (hrany modelu promitnute do leveho IR)
+Vystup: <slozka>/results/fit_<index>.json, vystupy/<slozka>/detail/fit_<index>_hrany.png (hrany modelu v levem IR)
 a fit_<index>_points.npz (body, tridy, rezidua pro tools/experimental/fit_residuals.py).
 
 Znamy limit: kdyz kamera vidi jen jednu rovnou plochu, posun v jeji rovine a natoceni kolem normaly
@@ -45,6 +45,8 @@ def parse_args():
     p.add_argument("folder", type=Path)
     p.add_argument("--index", default="0",
                    help="index paru, nebo vic paru 0,1,2: kazda tecka = median 3D polohy pres snimky (objekt stoji)")
+    p.add_argument("--center", choices=("box5", "gauss"), default="gauss",
+                   help="stred tecky (dots3d.detect_dots), vychozi: %(default)s")
     p.add_argument("--suffix", default="", help="pripona vystupnich souboru (varianty), napr. _w700")
     p.add_argument("--weight-z0", type=float, default=0,
                    help="vaha bodu (z0/Z)^2 podle ocekavaneho sumu (sigma ~ Z^2), z0 v mm; 0 = bez vah, vychozi: %(default)s")
@@ -131,6 +133,51 @@ def sharp_edges(tri, angle_deg=30):
     return np.array([e for e, ts in edges.items() if len(ts) == 2 and nrm[ts[0]] @ nrm[ts[1]] < limit])
 
 
+def vystupy_dir(folder, detail=False):
+    """Slozka pro obrazky a 3D pohledy k prohlizeni: vystupy/<mereni>/ v koreni projektu (mimo git),
+    obrazky k jednotlivym parum do podslozky detail/. Cisla a mezivysledky zustavaji v <mereni>/results/."""
+    out = ROOT / "vystupy" / Path(folder).name / ("detail" if detail else "")
+    out.mkdir(parents=True, exist_ok=True)
+    return out
+
+
+def camera_params(folder):
+    """Seriove cislo a (fx, cx, cy, zakladna mm) leveho IR z meta.json."""
+    meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
+    serial, cam = next(iter(meta["cameras"].items()))
+    k = cam["intrinsics"]["ir1"]
+    return serial, (k["fx"], k["ppx"], k["ppy"], abs(cam["extrinsics_ir1_to_ir2"]["translation_m"][0]) * 1000)
+
+
+def frame_points(folder, serial, idx, cam, refine, center="gauss"):
+    """3D body vzoru z jednoho paru: (px v levem IR, xyz mm). cam = (fx, cx, cy, zakladna mm)."""
+    fx, cx, cy, base = cam
+    im_l = cv2.imread(str(folder / f"{serial}_ir1_{idx:03d}.png"), cv2.IMREAD_GRAYSCALE)
+    im_r = cv2.imread(str(folder / f"{serial}_ir2_{idx:03d}.png"), cv2.IMREAD_GRAYSCALE)
+    left, _ = D.detect_dots(im_l, 8, center)
+    right, _ = D.detect_dots(im_r, 8, center)
+    il, ir, _ = D.match(left, right, D.patches(im_l, left), D.patches(im_r, right),
+                        fx * base / 4000, fx * base / 400, 1.0, 0.6)
+    px = left[il]
+    rr = right[ir].copy()
+    if refine:
+        rr[:, 0] += D.refine_disparity(im_l, im_r, px, rr, refine)
+    xyz, _ = D.triangulate(px, rr, fx, cx, cy, base)
+    return px, xyz
+
+
+def track_dots(px0, others, tol=1.5):
+    """Tecky referencniho snimku (px0) v dalsich snimcich: nejblizsi detekce do tol px v levem obraze.
+    others = [(px, xyz), ...]; vrati pole (len(others), len(px0), 3) s nan, kde tecka chybi."""
+    out = np.full((len(others), len(px0), 3), np.nan)
+    for f_i, (px_f, xyz_f) in enumerate(others):
+        d2 = ((px0[:, None] - px_f[None]) ** 2).sum(-1)
+        j = d2.argmin(1)
+        ok = d2[np.arange(len(px0)), j] < tol ** 2
+        out[f_i, ok] = xyz_f[j[ok]]
+    return out
+
+
 def main():
     args = parse_args()
     meta = json.loads((args.folder / "meta.json").read_text(encoding="utf-8"))
@@ -142,30 +189,13 @@ def main():
     t0 = time.perf_counter()
     frames = []
     for idx in indices:
-        im_l = cv2.imread(str(args.folder / f"{serial}_ir1_{idx:03d}.png"), cv2.IMREAD_GRAYSCALE)
-        im_r = cv2.imread(str(args.folder / f"{serial}_ir2_{idx:03d}.png"), cv2.IMREAD_GRAYSCALE)
-        left, _ = D.detect_dots(im_l, 8)
-        right, _ = D.detect_dots(im_r, 8)
-        il, ir, _ = D.match(left, right, D.patches(im_l, left), D.patches(im_r, right),
-                            fx * base / 4000, fx * base / 400, 1.0, 0.6)
-        px_i = left[il]
-        rr = right[ir].copy()
-        if args.refine:
-            rr[:, 0] += D.refine_disparity(im_l, im_r, px_i, rr, args.refine)
-        xyz_i, _ = D.triangulate(px_i, rr, fx, cx, cy, base)
-        frames.append((px_i, xyz_i))
+        frames.append(frame_points(args.folder, serial, idx, (fx, cx, cy, base), args.refine, args.center))
     img_l = cv2.imread(str(args.folder / f"{serial}_ir1_{indices[0]:03d}.png"), cv2.IMREAD_GRAYSCALE)
     px, xyz = frames[0]
     if len(frames) > 1:
         # tecka v dalsich snimcich = nejblizsi detekce do 1,5 px v levem obraze; median 3D pres snimky,
         # tecka musi byt aspon v polovine snimku
-        stack = np.full((len(frames), len(px), 3), np.nan)
-        stack[0] = xyz
-        for f_i, (px_f, xyz_f) in enumerate(frames[1:], 1):
-            d2 = ((px[:, None] - px_f[None]) ** 2).sum(-1)
-            j = d2.argmin(1)
-            ok = d2[np.arange(len(px)), j] < 1.5 ** 2
-            stack[f_i, ok] = xyz_f[j[ok]]
+        stack = np.concatenate([xyz[None], track_dots(px, frames[1:])])
         seen = np.isfinite(stack[:, :, 2]).sum(0)
         keep = seen * 2 >= len(frames)
         px, xyz = px[keep], np.nanmedian(stack[:, keep], axis=0)
@@ -254,7 +284,7 @@ def main():
     stem = "fit_" + "-".join(f"{i:03d}" for i in indices) + args.suffix
     report = {
         "source": {"folder": args.folder.name, "index": "-".join(f"{i:03d}" for i in indices),
-                   "model": args.model.name, "weight_z0": args.weight_z0},
+                   "model": args.model.name, "weight_z0": args.weight_z0, "center": args.center},
         "points": {"object": int(len(pts)), "inliers_5mm": int(inl.sum())},
         "first_fit": first, "regrow_mm": args.regrow,
         "fit": {"inliers_pct": round(100 * float(inl.mean()), 1), "rms_mm": round(best["rms"], 3),
@@ -287,7 +317,7 @@ def main():
     uv = uv[:, :2] / uv[:, 2:3]
     for p_, q_ in uv.reshape(-1, 2, 2):
         cv2.line(view, tuple(np.round(p_).astype(int)), tuple(np.round(q_).astype(int)), (0, 255, 0), 1, cv2.LINE_AA)
-    cv2.imwrite(str(out / f"{stem}.png"), view)
+    cv2.imwrite(str(vystupy_dir(args.folder, detail=True) / f"{stem}_hrany.png"), view)
 
     cov = report["coverage_model_mm"]
     print(f"Nejlepsi: inlieru {report['fit']['inliers_pct']} %, RMS {report['fit']['rms_mm']} mm")

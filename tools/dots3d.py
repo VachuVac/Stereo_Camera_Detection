@@ -35,6 +35,8 @@ def parse_args():
     p.add_argument("--index", type=int, default=0, help="index paru, vychozi: %(default)s")
     p.add_argument("--zmin", type=float, default=0.4, help="nejblizsi vzdalenost v m, vychozi: %(default)s")
     p.add_argument("--zmax", type=float, default=4.0, help="nejvzdalenejsi vzdalenost v m, vychozi: %(default)s")
+    p.add_argument("--center", choices=("box5", "gauss"), default="gauss",
+                   help="vypocet stredu tecky, vychozi: %(default)s (box5 = puvodni, skace o 0,3-0,6 px)")
     p.add_argument("--min-height", type=float, default=8, help="min. jas tecky nad okolim, vychozi: %(default)s")
     p.add_argument("--min-ncc", type=float, default=0.6, help="min. podobnost okoli L a P, vychozi: %(default)s")
     p.add_argument("--row-tol", type=float, default=1.0, help="max. rozdil y v px, vychozi: %(default)s")
@@ -44,8 +46,11 @@ def parse_args():
     return p.parse_args()
 
 
-def detect_dots(image, min_height):
-    """Subpixelove stredy tecek (N x 2, x y) a jejich vyska nad okolim."""
+def detect_dots(image, min_height, center="gauss"):
+    """Subpixelove stredy tecek (N x 2, x y) a jejich vyska nad okolim.
+    center: "box5" = vazeny prumer v okne 5 x 5 kolem nejjasnejsiho pixelu (puvodni; kdyz je tecka mezi
+    dvema pixely, okno skace o 1 px a stred o 0,3-0,6 px, LOG 2026-12-02), "gauss" = iterovany prumer
+    s gaussovskou vahou (sigma 1,5 px) vystredenou na odhad stredu, bez skoku."""
     img = image.astype(np.float32)
     hp = img - cv2.medianBlur(image, 9).astype(np.float32)
     peaks = (hp == cv2.dilate(hp, np.ones((5, 5), np.uint8))) & (hp > min_height)
@@ -63,7 +68,28 @@ def detect_dots(image, min_height):
             sy += v * dy
             sw += v
     pts = np.column_stack([xs + sx / sw, ys + sy / sw])
+    if center == "gauss":
+        pts = gauss_centers(w, pts)
     return pts, hp[ys, xs]
+
+
+def gauss_centers(w, pts, sigma=1.5, half=3, iters=5):
+    """Iterovany vazeny prumer: vaha = jas nad okolim x gauss(sigma) kolem aktualniho odhadu, okno 7 x 7."""
+    c = pts.copy()
+    off = np.arange(-half, half + 1)
+    for _ in range(iters):
+        bx, by = np.round(c[:, 0]).astype(int), np.round(c[:, 1]).astype(int)
+        sx, sy, sw = np.zeros(len(c)), np.zeros(len(c)), np.zeros(len(c))
+        for dy in off:
+            for dx in off:
+                x, y = bx + dx, by + dy
+                g = np.exp(-((x - c[:, 0]) ** 2 + (y - c[:, 1]) ** 2) / (2 * sigma ** 2))
+                v = w[np.clip(y, 0, w.shape[0] - 1), np.clip(x, 0, w.shape[1] - 1)] * g
+                sx += v * x
+                sy += v * y
+                sw += v
+        c = np.column_stack([sx / sw, sy / sw])
+    return c
 
 
 def patches(image, pts):
@@ -187,8 +213,8 @@ def main():
     dmin, dmax = fx * baseline_mm / (args.zmax * 1000), fx * baseline_mm / (args.zmin * 1000)
 
     t0 = time.perf_counter()
-    left, h_l = detect_dots(img_l, args.min_height)
-    right, _ = detect_dots(img_r, args.min_height)
+    left, h_l = detect_dots(img_l, args.min_height, args.center)
+    right, _ = detect_dots(img_r, args.min_height, args.center)
     t1 = time.perf_counter()
     il, ir, ncc = match(left, right, patches(img_l, left), patches(img_r, right), dmin, dmax, args.row_tol,
                         args.min_ncc)

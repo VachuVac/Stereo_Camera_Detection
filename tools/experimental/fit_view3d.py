@@ -1,9 +1,10 @@
 """EXPERIMENTALNI: 3D pohled na fit - STL model jako predloha a na nem body zmerene kamerou.
 
 Nacte results/fit_<i>_points.npz (vystup fit_stl.py), body prevede do souradnic modelu a obarvi
-odchylkou od modelu (modra = za plochou, cervena = pred plochou, +-5 mm). Vystup do results/:
+odchylkou od modelu (modra = za plochou, cervena = pred plochou, +-5 mm). Vystup do vystupy/<mereni>/:
   view3d_<i>.html   interaktivni pohled (otaceni mysi, kolecko = zoom), samostatny soubor bez internetu
-  view3d_<i>.png    4 pevne pohledy: z kamery, shora, z boku, zezadu
+  view3d_<i>.png    4 pevne pohledy: z kamery, shora, z boku, od blizsiho cela
+Funkci render() pouziva i fit_jitter3d.py (kolisani bodu mezi snimky).
 
 Spusteni:
   python tools/experimental/fit_view3d.py captures/20261202_142250_prazec_sikmo --index 0
@@ -22,7 +23,7 @@ from matplotlib.collections import PolyCollection  # noqa: E402
 import numpy as np  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fit_stl import load_stl  # noqa: E402
+from fit_stl import load_stl, vystupy_dir  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 LIMIT = 5.0
@@ -54,33 +55,12 @@ def simplify(tri, grid):
     return verts, f
 
 
-def colors(r):
-    cmap = plt.get_cmap("coolwarm")
-    c = cmap(np.clip((r + LIMIT) / (2 * LIMIT), 0, 1))[:, :3]
-    return c
-
-
-def main():
-    args = parse_args()
-    tag = (args.index if "-" in args.index else f"{int(args.index):03d}") + args.suffix
-    res = args.folder / "results"
-    d = np.load(res / f"fit_{tag}_points.npz")
-    xyz, label, resid, rot, t = d["xyz"], d["label"], d["resid"], d["rot"], d["t"]
-    used = (label == 4) & (np.abs(resid) < 900)
-    q = (xyz[used] - t) @ rot
-    r = resid[used]
-    cam_m = -rot.T @ t  # kamera v souradnicich modelu
-    cam_up = rot.T @ np.array([0.0, -1.0, 0.0])  # smer "nahoru" obrazu kamery v modelu
-    fit = json.loads((res / f"fit_{tag}.json").read_text(encoding="utf-8"))
-
-    tri = load_stl(args.model)
-    verts, faces = simplify(tri, args.grid)
-    center = (verts.min(0) + verts.max(0)) / 2
-    inl = np.abs(r) < LIMIT
-    title = (f"{args.folder.name}, fit {tag}: {used.sum()} bodu, {100 * inl.mean():.0f} % do {LIMIT:.0f} mm, "
-             f"RMS {np.sqrt(np.mean(r[inl] ** 2)):.2f} mm")
-
-    # --- PNG: 4 pohledy, stejny pravouhly prumet jako v HTML (malirsky algoritmus) ---
+def render(stem, title, subtitle, verts, faces, center, pts, vals, big, cam_m, cam_up, scale, info):
+    """PNG se 4 pohledy a interaktivni HTML: model (verts, faces) + body pts obarvene vals.
+    scale = {"cmap", "vmin", "vmax", "label", "lo", "hi"}; big = body vykreslene vetsi."""
+    cmap = plt.get_cmap(scale["cmap"])
+    norm = plt.Normalize(scale["vmin"], scale["vmax"])
+    cols = cmap(norm(np.clip(vals, scale["vmin"], scale["vmax"])))[:, :3]
     view_cam = (cam_m - center) / np.linalg.norm(cam_m - center)
     views = [
         ("z kamery", view_cam, cam_up),
@@ -95,46 +75,68 @@ def main():
         x /= np.linalg.norm(x)
         y = np.cross(z, x)
         V = (verts - center) @ np.stack([x, y, z]).T
-        P = (q - center) @ np.stack([x, y, z]).T
+        P = (pts - center) @ np.stack([x, y, z]).T
         nrm = np.cross(V[faces[:, 1]] - V[faces[:, 0]], V[faces[:, 2]] - V[faces[:, 0]])
         nrm /= np.linalg.norm(nrm, axis=1, keepdims=True) + 1e-12
         shade = 0.3 + 0.65 * np.abs(nrm[:, 2])
-        depth = V[faces][:, :, 2].mean(1)
-        order = np.argsort(depth)
+        order = np.argsort(V[faces][:, :, 2].mean(1))
         fc = np.c_[np.repeat(shade[:, None], 3, 1) * 0.8, np.full(len(faces), 0.8)]
         ax.add_collection(PolyCollection(V[faces][order][:, :, :2], facecolors=fc[order], edgecolors="none", zorder=1))
-        big = ~inl
-        ax.scatter(P[:, 0], P[:, 1], c=colors(r), s=np.where(big, 55, 18), edgecolors="k", linewidths=0.4, zorder=3)
+        o = np.argsort(big)  # velke body navrch
+        ax.scatter(P[o, 0], P[o, 1], c=cols[o], s=np.where(big[o], 55, 18), edgecolors="k", linewidths=0.4, zorder=3)
         ax.set_aspect("equal")
-        pad = 20
-        ax.set_xlim(V[:, 0].min() - pad, V[:, 0].max() + pad)
-        ax.set_ylim(V[:, 1].min() - pad, V[:, 1].max() + pad)
+        ax.set_xlim(V[:, 0].min() - 20, V[:, 0].max() + 20)
+        ax.set_ylim(V[:, 1].min() - 20, V[:, 1].max() + 20)
         ax.set_title(name)
         ax.tick_params(labelsize=8)
         ax.set_xlabel("mm", fontsize=8)
-    sm = plt.cm.ScalarMappable(cmap="coolwarm", norm=plt.Normalize(-LIMIT, LIMIT))
-    fig.colorbar(sm, ax=axs, fraction=0.015, label="odchylka bodu od modelu [mm] (+ pred plochou, - za ni)")
-    fig.suptitle(title + "\nsede = STL model v poloze z fitu, body = merene kamerou (vsechny, i ty za modelem); "
-                 "velke body = vic nez 5 mm", fontsize=12)
-    fig.savefig(res / f"view3d_{tag}.png", dpi=100)
+    fig.colorbar(plt.cm.ScalarMappable(cmap=cmap, norm=norm), ax=axs, fraction=0.015, label=scale["label"])
+    fig.suptitle(title + "\n" + subtitle, fontsize=12)
+    fig.savefig(f"{stem}.png", dpi=100)
     plt.close(fig)
 
-    # --- HTML ---
+    grad = [matplotlib.colors.to_hex(cmap(v)) for v in np.linspace(0, 1, 7)]
     data = {
         "title": title,
         "verts": np.round(verts - center, 1).ravel().tolist(),
         "faces": faces.ravel().tolist(),
-        "pts": np.round(q - center, 1).ravel().tolist(),
-        "res": np.round(r, 2).tolist(),
+        "pts": np.round(pts - center, 1).ravel().tolist(),
+        "col": [matplotlib.colors.to_hex(c) for c in cols],
+        "big": [bool(v) for v in big],
         "cam": np.round(cam_m - center, 1).tolist(),
         "camUp": np.round(cam_up, 4).tolist(),
-        "limit": LIMIT,
-        "fit": {"rms": fit["fit"]["rms_mm"], "inliers": fit["fit"]["inliers_pct"]},
+        "legend": {"title": scale["label"], "grad": grad, "lo": scale["lo"], "hi": scale["hi"]},
+        "info": info,
     }
-    html = HTML.replace("__DATA__", json.dumps(data))
-    (res / f"view3d_{tag}.html").write_text(html, encoding="utf-8")
+    Path(f"{stem}.html").write_text(HTML.replace("__DATA__", json.dumps(data)), encoding="utf-8")
+
+
+def main():
+    args = parse_args()
+    tag = (args.index if "-" in args.index else f"{int(args.index):03d}") + args.suffix
+    res = args.folder / "results"
+    d = np.load(res / f"fit_{tag}_points.npz")
+    xyz, label, resid, rot, t = d["xyz"], d["label"], d["resid"], d["rot"], d["t"]
+    used = (label == 4) & (np.abs(resid) < 900)
+    q = (xyz[used] - t) @ rot
+    r = resid[used]
+    cam_m = -rot.T @ t  # kamera v souradnicich modelu
+    cam_up = rot.T @ np.array([0.0, -1.0, 0.0])  # smer "nahoru" obrazu kamery v modelu
+    tri = load_stl(args.model)
+    verts, faces = simplify(tri, args.grid)
+    center = (verts.min(0) + verts.max(0)) / 2
+    inl = np.abs(r) < LIMIT
+    title = (f"{args.folder.name}, fit {tag}: {used.sum()} bodu, {100 * inl.mean():.0f} % do {LIMIT:.0f} mm, "
+             f"RMS {np.sqrt(np.mean(r[inl] ** 2)):.2f} mm")
+    render(vystupy_dir(args.folder) / f"view3d_{tag}", title,
+           "sede = STL model v poloze z fitu, body = merene kamerou; velke body = vic nez 5 mm od modelu",
+           verts, faces, center, q, r, ~inl, cam_m, cam_up,
+           {"cmap": "coolwarm", "vmin": -LIMIT, "vmax": LIMIT, "lo": "-5 za plochou", "hi": "+5 před plochou",
+            "label": "odchylka bodu od modelu [mm] (+ pred plochou, - za ni)"},
+           "Šedé = STL model v poloze z fitu, body = změřené kamerou (vzor projektoru). "
+           "Barva = vzdálenost bodu od povrchu modelu. Velký bod = víc než 5 mm.")
     print(title)
-    print(f"Ulozeno: {res / f'view3d_{tag}'}.html, .png")
+    print(f"Ulozeno: {vystupy_dir(args.folder) / f'view3d_{tag}'}.html, .png")
     return 0
 
 
@@ -147,7 +149,7 @@ body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:#1e1f22;color:#dd
 #bar button:hover{background:#4a4e55}
 #bar label{margin-left:12px}
 #legend{position:absolute;right:14px;bottom:14px;background:rgba(0,0,0,.55);padding:10px;border-radius:6px;font-size:13px}
-#grad{width:220px;height:14px;background:linear-gradient(to right,#3b4cc0,#dddddd,#b40426);margin:6px 0}
+#grad{width:260px;height:14px;margin:6px 0}
 #info{position:absolute;left:14px;bottom:14px;background:rgba(0,0,0,.55);padding:8px 10px;border-radius:6px;font-size:13px;max-width:520px}
 canvas{display:block}
 </style></head><body>
@@ -156,19 +158,24 @@ canvas{display:block}
 <button data-v="cam">z kamery</button><button data-v="top">shora</button><button data-v="side">z boku</button><button data-v="back">zezadu</button>
 <label><input type="checkbox" id="showModel" checked> model</label>
 <label><input type="checkbox" id="showPts" checked> body</label>
-<label><input type="checkbox" id="onlyBad"> jen body nad 5 mm</label>
+<label><input type="checkbox" id="onlyBad"> jen velké body</label>
 <label>průhlednost modelu <input type="range" id="alpha" min="0.1" max="1" step="0.05" value="0.75"></label>
 </div>
-<div id="legend">odchylka bodu od modelu [mm]<div id="grad"></div>
-<span>-5 za plochou</span><span style="float:right">+5 před plochou</span><br>
-<span style="font-size:12px">větší bod = odchylka nad 5 mm, žlutý kužel = kamera</span></div>
-<div id="info">Šedé = STL model v poloze z fitu, body = změřené kamerou (vzor projektoru).<br>
+<div id="legend"><span id="ltitle"></span><div id="grad"></div>
+<span id="llo"></span><span id="lhi" style="float:right"></span><br>
+<span style="font-size:12px">žlutý bod = kamera</span></div>
+<div id="info"><span id="itext"></span><br>
 Levé tlačítko myši: otáčení, kolečko: zoom, pravé tlačítko: posun.</div>
 <script>
 const D = __DATA__;
 document.getElementById('title').textContent = D.title;
+document.getElementById('ltitle').textContent = D.legend.title;
+document.getElementById('llo').textContent = D.legend.lo;
+document.getElementById('lhi').textContent = D.legend.hi;
+document.getElementById('itext').textContent = D.info;
+document.getElementById('grad').style.background = 'linear-gradient(to right,' + D.legend.grad.join(',') + ')';
 const cv = document.getElementById('c'), g = cv.getContext('2d');
-const V = D.verts, F = D.faces, P = D.pts, R = D.res, L = D.limit;
+const V = D.verts, F = D.faces, P = D.pts, COL = D.col, BIG = D.big;
 const nV = V.length/3, nF = F.length/3, nP = P.length/3;
 function norm(a){const l=Math.hypot(a[0],a[1],a[2]);return [a[0]/l,a[1]/l,a[2]/l]}
 function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}
@@ -184,12 +191,6 @@ function setView(name){
 function basis(){
   const z=norm(view.dir); let x=cross(view.up,z); if(Math.hypot(...x)<1e-6) x=cross([0,1,0.01],z);
   x=norm(x); const y=cross(z,x); return [x,y,z];
-}
-function cmap(r){ // coolwarm priblizne
-  const s=Math.max(-1,Math.min(1,r/L));
-  const a=[59,76,192], m=[221,221,221], b=[180,4,38];
-  const c = s<0 ? a.map((v,i)=>v*(-s)+m[i]*(1+s)) : b.map((v,i)=>v*s+m[i]*(1-s));
-  return `rgb(${c[0]|0},${c[1]|0},${c[2]|0})`;
 }
 const faceN = new Float32Array(nF*3);
 for(let f=0;f<nF;f++){
@@ -210,7 +211,7 @@ function draw(){
   const onlyBad=document.getElementById('onlyBad').checked, alpha=+document.getElementById('alpha').value;
   if(showM) for(let f=0;f<nF;f++){const a=F[3*f],b=F[3*f+1],c=F[3*f+2];
     items.push([ (sz[a]+sz[b]+sz[c])/3, 0, f]);}
-  if(showP) for(let p=0;p<nP;p++){ if(onlyBad && Math.abs(R[p])<L) continue;
+  if(showP) for(let p=0;p<nP;p++){ if(onlyBad && !BIG[p]) continue;
     const q=[P[3*p],P[3*p+1],P[3*p+2]]; items.push([dot(q,bz)+3, 1, p]);}
   items.sort((u,v)=>u[0]-v[0]);
   for(const it of items){
@@ -219,8 +220,8 @@ function draw(){
       const gr=(sh*200)|0; g.fillStyle=`rgba(${gr},${gr},${(gr*1.05)|0},${alpha})`;
       g.beginPath();g.moveTo(sx[a],sy[a]);g.lineTo(sx[b],sy[b]);g.lineTo(sx[c],sy[c]);g.closePath();g.fill();
     } else {const p=it[2],q=[P[3*p],P[3*p+1],P[3*p+2]];
-      const x=cx+dot(q,bx)*s,y=cy-dot(q,by)*s,bad=Math.abs(R[p])>=L;
-      g.fillStyle=cmap(R[p]); g.strokeStyle='#000'; g.lineWidth=0.7;
+      const x=cx+dot(q,bx)*s,y=cy-dot(q,by)*s,bad=BIG[p];
+      g.fillStyle=COL[p]; g.strokeStyle='#000'; g.lineWidth=0.7;
       g.beginPath(); g.arc(x,y,(bad?7:4)*Math.sqrt(view.zoom),0,7); g.fill(); g.stroke();}
   }
   // kamera

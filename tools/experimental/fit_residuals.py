@@ -5,7 +5,7 @@ Nacte results/fit_<i>_points.npz a fit_<i>.json, kazdy bod objektu priradi k nej
   - odchylku od modelu ve smeru normaly (+ = bod pred plochou, smerem ven z objektu),
   - vzdalenost od nejblizsi ostre hrany modelu,
   - uhel mezi paprskem kamery a normalou plochy (0 = plocha kolmo ke kamere).
-Vystup (v results/):
+Vystup: obrazky do vystupy/<mereni>/detail/, cisla do <mereni>/results/:
   resid_<i>_snimek.png   levy IR, body obarvene odchylkou, hrany modelu, vyrazene body sede
   resid_<i>_plochy.png   odchylky rozlozene na plochy modelu (pohled na kazdou plochu zvlast)
   resid_<i>_grafy.png    histogramy po plochach, odchylka vs. vzdalenost od hrany, vs. uhel pohledu
@@ -29,7 +29,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fit_stl import load_stl, sample_surface, sharp_edges  # noqa: E402
+from fit_stl import load_stl, sample_surface, sharp_edges, vystupy_dir  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 LIMIT = 5.0  # mm, stejne jako inlier ve fit_stl.py
@@ -168,7 +168,8 @@ def main():
     ax.legend(loc="lower right", fontsize=8)
     ax.set_title(f"{args.folder.name}, par {tag}: body vzoru a odchylka od modelu (zelene hrany modelu)")
     fig.tight_layout()
-    fig.savefig(res / f"resid_{tag}_snimek.png", dpi=110)
+    vy = vystupy_dir(args.folder, detail=True)
+    fig.savefig(vy / f"resid_{tag}_snimek.png", dpi=110)
     plt.close(fig)
 
     # --- 2. rozlozene plochy ---
@@ -196,7 +197,7 @@ def main():
         ax.set_aspect("equal")
     fig.colorbar(sc, ax=axs, fraction=0.02, label="odchylka [mm]")
     fig.suptitle("Odchylky rozlozene na plochy modelu (sede = plocha modelu, trojuhelniky = mimo 5 mm)")
-    fig.savefig(res / f"resid_{tag}_plochy.png", dpi=110)
+    fig.savefig(vy / f"resid_{tag}_plochy.png", dpi=110)
     plt.close(fig)
 
     # --- 3. grafy ---
@@ -234,13 +235,13 @@ def main():
     axs[2].set_xlabel("uhel pohledu na plochu [st] (0 = kolmo, 90 = tecne)")
     axs[2].set_title("Odchylka vs. sikmost plochy")
     fig.tight_layout()
-    fig.savefig(res / f"resid_{tag}_grafy.png", dpi=110)
+    fig.savefig(vy / f"resid_{tag}_grafy.png", dpi=110)
     plt.close(fig)
 
     print(json.dumps({k_: report[k_] for k_ in ("vsechny", "plochy")}, ensure_ascii=False, indent=1))
     print("od hrany:", {k_: (v["bodu"], v["do_5mm_pct"], v["rms_do_5mm"]) for k_, v in report["od_hrany"].items()})
     print("uhel:", {k_: (v["bodu"], v["do_5mm_pct"], v["rms_do_5mm"]) for k_, v in report["uhel_pohledu"].items()})
-    print(f"Ulozeno: {res / f'resid_{tag}'}_*.png, .json")
+    print(f"Ulozeno: {vy / f'resid_{tag}'}_*.png, {res / f'resid_{tag}'}.json")
     return 0
 
 

@@ -17,6 +17,38 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-02 – Kolísání teček mezi snímky, nový výpočet středu tečky
+- Data: `captures/20261202_142250_prazec_sikmo/`, 8 ms (páry 0–4) a 12 ms (páry 5–9). Čísla `results/jitter_<ref>.json`, `results/fit_<i>_g700.*`; obrázky `vystupy/20261202_142250_prazec_sikmo/` (nová složka, viz níže).
+- Otázka (uživatel): „přeskakuje“ kamera na stejném místě se vzdáleností? Nový nástroj `tools/experimental/fit_jitter3d.py`: každá tečka objektu se najde ve všech snímcích stejné scény (do 1,5 px v levém IR) a na STL modelu se zobrazí, jak moc se její změřená vzdálenost mění mezi snímky (σ, „skokan“ = rozpětí nad 5 mm). Nic se nefituje znovu.
+- Výsledek s původním středem tečky (12 ms): σ medián 0,50 mm, ale **41 z 202 teček (20 %) jsou skokani**, σ 2–8 mm, rozptýlení po celém objektu, víc vzdálených.
+- **Příčina nalezena:** skokan je vždy jeden snímek, kde se střed tečky v *jednom* obraze (levém nebo pravém) posune o 0,3–0,6 px, druhý obraz zůstane. Střed se počítal jako vážený průměr v okně 5 × 5 kolem nejjasnějšího pixelu; když je tečka mezi dvěma pixely, nejjasnější pixel se mezi snímky prohodí, okno se posune o 1 px a střed skočí. Rozptyl x středu: stálé tečky 0,02 px, skokani 0,05 px (levý) a 0,18 px (pravý). Na Z ≈ 1,1 m dá 0,4 px ≈ 9 mm. Je to chyba našeho výpočtu, ne kamery.
+- Oprava v `tools/dots3d.py`: `--center gauss` (nově výchozí) = iterovaný vážený průměr s gaussovskou vahou (σ 1,5 px) vystředěnou na odhad středu, okno 7 × 7, bez skoku. Původní `--center box5` zůstává pro srovnání. `fit_stl.py` a `fit_jitter3d.py` mají stejný přepínač.
+- Kolísání teček mezi snímky (`fit_jitter3d.py`):
+
+  | střed | expozice | σ medián | σ 90. percentil | skokanů (rozpětí > 5 mm) |
+  |---|---|---|---|---|
+  | box5 (původní) | 8 ms | 0,45 mm | – | 29 z 196 |
+  | gauss | 8 ms | 0,54 mm | 1,55 mm | 13 z 195 |
+  | box5 (původní) | 12 ms | 0,50 mm | 3,11 mm | 41 z 202 |
+  | **gauss** | **12 ms** | 0,50 mm | **1,37 mm** | **8 z 198** |
+
+  S gauss roste σ plynule se Z podle šumu disparity ~0,05 px (graf `jitter_005_g700_grafy.png`), jak odpovídá kameře. Medián se nezmění (stálé tečky byly dobré i dřív), zmizí ocas.
+- Fit se středem gauss (váhy Z0 = 700, přípona `_g700`): 94–97 % bodů do 5 mm (dříve 93–97 %), RMS 1,43–1,57 mm (dříve 1,50–1,71). Opakovatelnost (`fit_compare.py`, 1σ):
+
+  | varianta | skupin | střed 3D box5 → gauss | natočení RMS box5 → gauss |
+  |---|---|---|---|
+  | 1 snímek, všech 10 | 10 | 0,34 → **0,21 mm** | 0,19 → **0,12°** |
+  | 1 snímek, 8 ms | 5 | 0,40 → 0,14 mm | 0,19 → 0,12° |
+  | 1 snímek, 12 ms | 5 | 0,27 → **0,19 mm** | 0,16 → **0,08°** |
+  | 2 snímky (medián) | 5 | 0,16 → 0,21 mm | 0,07 → 0,11° |
+
+- Hodnocení:
+  - Jeden snímek 12 ms: **3σ ≈ 0,6 mm a 0,24°**, v cíli (2 mm a 0,5°) s rezervou. Stále jen opakovatelnost, přesnost neověřena.
+  - **Nesrovnalost:** slučování 2 snímků (medián) se s gauss zhoršilo (0,07 → 0,11°) a je teď stejné jako jeden snímek. Vysvětlení: medián dřív hlavně odstraňoval skokany, ty teď nejsou. Odhad z 5 skupin je hrubý; zda slučování pomáhá, ukáže delší série. 8 ms vs. 12 ms je teď na 5 skupinách nerozhodné (střed lepší 8 ms, natočení 12 ms).
+- **Výstupy k prohlížení přesunuty mimo `captures/`** (přání uživatele): `vystupy/<měření>/` v kořeni projektu (mimo git, v `.gitignore`), hlavní obrázky přímo tam, obrázky k jednotlivým párům a starší varianty v `detail/`. Čísla a mezivýsledky pro skripty (`json`, `npz`) zůstávají v `captures/<měření>/results/`. Dosavadní obrázky přesunuty, nic nesmazáno.
+- **Referenční pohled „naměřeno vs. model“: `vystupy/20261202_142250_prazec_sikmo/view3d_005_g700.*`** (jeden snímek 12 ms, váhy, střed gauss = doporučené nastavení; 96 % bodů do 5 mm, RMS 1,48 mm). Starší `view3d_000` a `view3d_005-006-007-008-009_w700` jsou v `detail/`, rozdíl mezi nimi popsán v [FIT.md](FIT.md) odd. 5.
+- Další krok: delší série 30 párů 12 ms (slučování snímků); dvě kamery (čeká na schválení).
+
 ## 2026-12-02 – Fit: váhy bodů podle vzdálenosti a sloučení více snímků
 - Data: `captures/20261202_142250_prazec_sikmo/`, výsledky `results/fit_<i>_ref.*`, `fit_<i>_w700.*`, vícesnímkové `fit_000-001_w700.*` atd.
 - Úpravy `fit_stl.py`: `--weight-z0 Z0` váha bodu (Z0/Z)² ve fitu (σ bodu roste se Z²); `--index 5,6,7` více snímků, každá tečka (spárovaná mezi snímky v levém obraze do 1,5 px) = medián 3D polohy, musí být aspoň v polovině snímků; `--suffix` pro varianty; jemný fit po znovu-segmentaci 30 iterací (reference `_ref` přepočtena se stejným nastavením).

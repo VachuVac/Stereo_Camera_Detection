@@ -9,8 +9,10 @@ captures/<YYYYMMDD_HHMMSS>_<test>/
   <serial>_ir2_000.png      pravý IR
   <serial>_depth_000.png    vestavěná hloubka, 16 bit, jednotky = depth_scale
   ...                       index snímku 000, 001, ...
-  results/                  výstupy zpracování (ply, csv, grafy), nikdy surová data
+  results/                  čísla ze zpracování (json, npz, ply, csv), nikdy surová data
 ```
+
+Obrázky a 3D pohledy k prohlížení: `vystupy/<YYYYMMDD_HHMMSS>_<test>/` v kořeni projektu (mimo git), obrázky k jednotlivým snímkům v podsložce `detail/`.
 
 `<test>` krátce a bez mezer, např. `emitor_zap_vyp`, `rovina_z1000`.
 

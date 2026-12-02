@@ -48,7 +48,8 @@ Stav k 2026-12-02. Podrobnosti a data ke každému bodu jsou v [LOG.md](LOG.md),
 - Popis metody, vah, výběru bodů a grafických výstupů: [FIT.md](FIT.md). Váhy se počítají jen ze vzdálenosti bodu, ne ze shody s modelem; výběr podle modelu dělá práh 5 mm a znovu-segmentace. **Všechna čísla polohy jsou opakovatelnost, přesnost neověřena** (ověří fáze 0).
 - **Váhy bodů podle vzdálenosti** (Z0/Z)² zlepší opakovatelnost natočení ~2×: jeden snímek 12 ms → střed 0,27 mm, natočení 0,16° (1σ), tj. 3σ ≈ 0,8 mm a 0,5°. 12 ms lepší než 8 ms.
 - Sloučení 2 snímků (medián polohy každé tečky) + váhy: 0,16 mm a 0,07°, ale jen z 5 skupin; potvrdit delší sérií.
-- Segmentace a fit: `tools/experimental/fit_stl.py`, porovnání poloh `fit_compare.py`, grafy odchylek `fit_residuals.py`, 3D pohled model + body `fit_view3d.py`.
+- **„Přeskakování“ teček byla chyba našeho výpočtu středu tečky**, ne kamery: okno 5 × 5 kolem nejjasnějšího pixelu skákalo o 1 px, střed o 0,3–0,6 px v jednom obraze → 20 % teček kolísalo o 5–10 mm mezi snímky. Nový střed (gauss, výchozí): skokanů 4 %, kolísání roste plynule se Z (~0,05 px disparity). Opakovatelnost jednoho snímku 12 ms s vahami: **střed 0,19 mm, natočení 0,08° (1σ), 3σ ≈ 0,6 mm a 0,24°**. Slučování snímků teď nepomáhá viditelně (ověřit delší sérií).
+- Segmentace a fit: `tools/experimental/fit_stl.py`, porovnání poloh `fit_compare.py`, grafy odchylek `fit_residuals.py`, 3D pohled model + body `fit_view3d.py`, kolísání mezi snímky `fit_jitter3d.py`. Obrázky v `vystupy/<měření>/`, referenční pohled `view3d_005_g700`.
 
 ## Důsledky pro linku (pro fázi 6)
 - Okolní světlo: v laboratoři ubírá kontrast vzoru ~2×. V hale má být podle uživatele spíš méně světla, tedy laboratoř je spíš horší případ. Ověřit na místě; kdyby bylo světla víc, pomůže silný projektor, krátká expozice, úzkopásmový filtr.
@@ -59,6 +60,6 @@ Stav k 2026-12-02. Podrobnosti a data ke každému bodu jsou v [LOG.md](LOG.md),
 - Ověřeně rovná deska: oddělit tvar zdi od systematiky kamery.
 - Velké okno zpřesnění (41 px ≈ 5 cm na 1 m) a hrany objektu.
 - Odfiltrovat chybná spárování, zrychlit zpracování.
-- Vážení bodů ve fitu podle šumu (Z), zpřesnění disparity se sklonem plochy; shluk odchylek v y ≈ 560 mm.
+- Zpřesnění disparity se sklonem plochy.
 - Robustní počáteční poloha fitu, zrychlení.
 - Druhá kamera, měřicí setup, referenční značky (fáze 0–2), simulace (fáze 3a).
