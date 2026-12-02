@@ -41,7 +41,11 @@ Stav k 2026-12-02. Podrobnosti a data ke každému bodu jsou v [LOG.md](LOG.md),
 - Fit potřebuje start do ~±50 mm podélně od správné polohy, jinak se rozběhne pryč; zatím se zkouší posuny po 50 mm (25–50 s na pár).
 - Symetrie 180° zůstává: 1 z 10 párů skončil otočený. **Model testovacího objektu je souměrný při otočení o 180° kolem všech tří os** (hranol bez úkosů), geometrie tedy neurčí čelo ani horní stranu odlitku; rozliší jen značka. U W49 ověřit, jestli na tom pro roboty záleží (souměrné hmoždinky).
 - Opravená chyba: polovina startů fitu byla zrcadlová (det −1); závěry z 2026-12-01 to nemění.
-- Segmentace a fit: `tools/experimental/fit_stl.py`, porovnání poloh mezi páry `tools/experimental/fit_compare.py`.
+- **Rozbor odchylek:** „20 % bodů mimo“ bylo pozadí ve výřezu a řídké body na vzdáleném konci vyřazené filtrem izolovaných bodů. Po znovu-segmentaci podle modelu (body do 10 mm od modelu, fit znovu) je **93–96 % bodů do 5 mm**, RMS 1,5–1,7 mm.
+- **Odchylky rostou se vzdáleností od kamery** (RMS ~1 mm na 0,7 m, ~2–2,5 mm na 1,0–1,1 m), odpovídají chybě disparity 0,1–0,2 px bez zpřesnění. Na blízkosti hrany ani na sklonu plochy (35–75°) zřetelně nezávisí. Medián kolem nuly → šum, ne chyba tvaru.
+- Jeden opakující se shluk +8–10 mm na boku na začátku rozšíření vzdáleného konce (y ≈ 560 mm), příčina neověřena.
+- Opakovatelnost se znovu-segmentací: střed 0,38 mm, natočení 0,34° (1σ); vzdálené šumivé body zhoršují natočení → vážit body podle očekávaného šumu.
+- Segmentace a fit: `tools/experimental/fit_stl.py`, porovnání poloh `fit_compare.py`, grafy odchylek `fit_residuals.py`.
 
 ## Důsledky pro linku (pro fázi 6)
 - Okolní světlo: v laboratoři ubírá kontrast vzoru ~2×. V hale má být podle uživatele spíš méně světla, tedy laboratoř je spíš horší případ. Ověřit na místě; kdyby bylo světla víc, pomůže silný projektor, krátká expozice, úzkopásmový filtr.
@@ -52,6 +56,6 @@ Stav k 2026-12-02. Podrobnosti a data ke každému bodu jsou v [LOG.md](LOG.md),
 - Ověřeně rovná deska: oddělit tvar zdi od systematiky kamery.
 - Velké okno zpřesnění (41 px ≈ 5 cm na 1 m) a hrany objektu.
 - Odfiltrovat chybná spárování, zrychlit zpracování.
-- Kde je 20 % bodů mimo model ve fitu ze tří stran (hrany, podlaha, chybná spárování) a proč RMS 1,5 mm místo ~1 mm.
+- Vážení bodů ve fitu podle šumu (Z), zpřesnění disparity se sklonem plochy; shluk odchylek v y ≈ 560 mm.
 - Robustní počáteční poloha fitu, zrychlení.
 - Druhá kamera, měřicí setup, referenční značky (fáze 0–2), simulace (fáze 3a).

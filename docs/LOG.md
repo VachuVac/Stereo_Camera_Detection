@@ -17,6 +17,27 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-02 – Rozbor odchylek fitu ze tří stran, znovu-segmentace
+- Data: `captures/20261202_142250_prazec_sikmo/`, všech 10 párů. Výstupy `results/fit_<i>.*`, `fit_<i>_points.npz`, grafy `results/resid_<i>_snimek.png`, `resid_<i>_plochy.png`, `resid_<i>_grafy.png`, čísla `resid_<i>.json`.
+- Nový nástroj `tools/experimental/fit_residuals.py` (matplotlib, přidán do `environment.yml`): body obarvené odchylkou ve snímku, odchylky rozložené na plochy modelu (velká plocha, bok = obrysová stěna, čelo), odchylka vs. vzdálenost od hrany, úhel pohledu a vzdálenost od kamery.
+- Otázka: proč ve fitu ze tří stran jen 80 % bodů do 5 mm a RMS 1,5 mm (LOG výše).
+- Zjištění (pár 0, pak všech 10):
+  1. **„20 % bodů mimo“ byla chyba segmentace, ne fitu.** 29 z 36 bodů mimo 5 mm leží na pozadí vlevo nahoře (vyvýšená plocha za objektem uvnitř `--bbox`), ne na objektu. Na objektu bylo mimo 5 mm jen 7 ze 152 bodů.
+  2. **Filtr izolovaných bodů vyhazoval vzdálený konec objektu**: na šikmých plochách daleko od kamery jsou tečky řídké (63 bodů v oblasti vyřazeno jako izolované, většina na objektu), naopak hustý shluk pozadí prošel.
+  3. Řešení v `fit_stl.py`: **znovu-segmentace** (`--regrow 10`, výchozí): po prvním fitu se vezmou všechny body do 10 mm od ploch modelu natočených ke kameře (a ≥ 5 mm nad podlahou) a jemný fit se zopakuje. Přidá ~49 bodů (vzdálený konec), ubere ~32 (pozadí). Pokrytí modelu v ose y −4..720 mm (předtím ..680).
+  4. **Odchylky rostou se vzdáleností od kamery**, ne s blízkostí hrany ani se sklonem plochy (sklony 35–75°, žádný jasný trend):
+
+     | Z [mm] | 600–700 | 700–800 | 800–900 | 900–1000 | 1000–1100 | 1100–1200 |
+     |---|---|---|---|---|---|---|
+     | RMS do 5 mm (pár 0) | 1,04 | 0,90 | 1,52 | 1,81 | 2,52 | 1,75 |
+     | bodů do 5 mm | 100 % | 99 % | 100 % | 94 % | 68 % | 81 % |
+
+     Medián odchylky po délce objektu je kolem nuly (±1,7 mm v malých skupinách), tedy šum, ne posun ani chyba tvaru. Rozptyl odpovídá chybě disparity ~0,1–0,2 px (Z²/(f·B) · Δd). Body bez zpřesnění disparity (`--refine 0`).
+  5. **Systematický shluk**: na boku (obrysové stěně) v y ≈ 550–580 mm (začátek rozšíření ke vzdálenému konci, Z ≈ 1,03–1,07 m) 4–6 bodů +8 až +10 mm před modelem, ve všech párech na stejném místě. Nad šumem 0,2 px. Příčina neověřena: odchylka tvaru odlitku od modelu v přechodu, skoro tečný pohled u hrany, nebo chybná spárování.
+- Výsledek s `--regrow 10` (10 párů): **93–96 % bodů do 5 mm**, RMS 1,50–1,73 mm. Po plochách (RMS do 5 mm): čelo 0,8–1,5, velká plocha 1,1–1,5, bok 1,8–2,0 mm (bok je nejdál a nejšikměji).
+- Opakovatelnost (`fit_compare.py`, 10 párů): střed σ 0,38 mm (3D), bližší konec 0,45, vzdálený 1,06 mm, **natočení RMS 0,34°, max 0,71°**. Bez znovu-segmentace bylo 0,43 mm a 0,23°: poloha stejná, natočení o něco horší, protože přibyly body na vzdáleném konci s velkým šumem a stejnou vahou.
+- Hodnocení: otázka zodpovězena. Skutečné odlehlé body jsou pozadí ve výřezu a řídké body daleko; na objektu je 93–96 % bodů do 5 mm. Hlavní zdroj RMS je přesnost bodů bez zpřesnění disparity, rostoucí se Z². Další zlepšení: vážit body podle očekávaného šumu (∝ 1/Z⁴), zpřesnění disparity se sklonem plochy, kamera blíž; prověřit shluk v y ≈ 560 mm (změřit odlitek, kde začíná rozšíření).
+
 ## 2026-12-02 – Testovací objekt, pohled na tři strany, fit STL modelu
 - Sestava: kamera **342622302764** (ne …751 jako dosud), šikmo shora nad koncem objektu. Objekt leží na podlaze **na boku** (osa x modelu, šířka 157 mm, míří nahoru), pod konci papíry. Vidět: bližší čelo, jeden dlouhý bok a horní plocha po celé délce, objekt v Z ≈ 0,6–1,0 m. Y8 + vestavěná hloubka 1280×720, 360 mW, 8 ms (páry 0–4) a 12 ms (páry 5–9). Poznámka v `meta.json` zůstala s „...“, které čelo je ke kameře, není zapsáno.
 - Data: `captures/20261202_142105_sikmo_nahled/` (náhled, 7 párů 4–34 ms), `captures/20261202_142250_prazec_sikmo/` (série). Výsledky `results/fit_000..009.*`, `results/dots3d_007.*`.

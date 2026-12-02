@@ -8,8 +8,11 @@ Postup:
   4. ICP bod-rovina s orezem rezidui 80 -> 40 -> 20 -> 10 -> 5 mm, jen plochy modelu natocene ke kamere,
      2 pocatecni natoceni kolem svisle osy (objekt je symetricky pri otoceni o 180 st) x posuny podel
      delky (--shifts), hrube s ridsim modelem, 3 nejlepsi jemne; vybere se nejvic inlieru.
+  5. znovu-segmentace (--regrow): vsechny body do 10 mm od modelu, jemny fit znovu (vyradi pozadi
+     v bbox, vrati body vyrazene filtrem izolovanych).
      Do 2026-12-02 byla polovina startu zrcadlova (det -1), vysledky s sx=-1 z 2026-12-01 neplatne.
-Vystup: <slozka>/results/fit_<index>.json a fit_<index>.png (hrany modelu promitnute do leveho IR).
+Vystup: <slozka>/results/fit_<index>.json, fit_<index>.png (hrany modelu promitnute do leveho IR)
+a fit_<index>_points.npz (body, tridy, rezidua pro tools/experimental/fit_residuals.py).
 
 Znamy limit: kdyz kamera vidi jen jednu rovnou plochu, posun v jeji rovine a natoceni kolem normaly
 nejsou urcene (viz docs/LOG.md 2026-12-01). Spravny vysledek najde jen start do ~50 mm od spravne polohy
@@ -48,6 +51,9 @@ def parse_args():
     p.add_argument("--shifts", default="0",
                    help="posuny startu podel delky v mm, napr. -300,-150,0,150,300, vychozi: %(default)s")
     p.add_argument("--refine", type=int, default=41, help="okno zpresneni disparity v px (0 = bez), vychozi: %(default)s")
+    p.add_argument("--regrow", type=float, default=10,
+                   help="po fitu vzit vsechny body do tolika mm od modelu (ne u podlahy) a fit zopakovat; 0 = ne, "
+                        "vychozi: %(default)s")
     p.add_argument("--iso", default="5,25",
                    help="izolovany bod: k-ty soused dal nez d mm, 'k,d', vychozi: %(default)s (sikmy pohled: 3,40)")
     p.add_argument("--samples", type=int, default=40000, help="bodu na povrchu modelu")
@@ -148,7 +154,9 @@ def main():
     dist = np.linalg.norm(pts[:, None] - pts[None], axis=2)
     np.fill_diagonal(dist, 1e9)
     iso_k, iso_d = int(args.iso.split(",")[0]), float(args.iso.split(",")[1])
-    pts = pts[np.sort(dist, 1)[:, iso_k] < iso_d]
+    keep = np.sort(dist, 1)[:, iso_k] < iso_d
+    pts = pts[keep]
+    used = np.flatnonzero(obj)[keep]  # indexy bodu objektu v xyz
     print(f"Body: celkem {len(xyz)}, pozadi {mask_bg.sum()}, objekt {obj.sum()} -> po odstraneni izolovanych {len(pts)}")
 
     tri = load_stl(args.model)
@@ -190,6 +198,22 @@ def main():
     starts = starts[:3] + [dict(s_, rms=float("nan"), r=None) for s_ in starts[3:]]
     best = max(starts[:3], key=lambda s: s["inliers"])
     rot, t, r = best["rot"], best["t"], best["r"]
+    first = {"points": int(len(pts)), "inliers_pct": round(100 * float((np.abs(r) < 5).mean()), 1),
+             "rms_mm": round(best["rms"], 3)}
+    used_first = used
+    if args.regrow > 0:
+        # znovu segmentace podle modelu: body kdekoli v obraze do --regrow mm od natocene plochy modelu,
+        # aspon 5 mm nad pozadim (podlahou); pak jemny fit znovu
+        cand = np.flatnonzero(xyz @ n_bg + d_bg > 5)
+        _, _, r_all = icp(xyz[cand], model, normals, rot, t, 0, 0)
+        used = cand[np.abs(r_all) < args.regrow]
+        pts = xyz[used]
+        for trim in (args.regrow, 5):
+            rot, t, r = icp(pts, model, normals, rot, t, 15, trim)
+        inl_ = np.abs(r) < 5
+        best = dict(best, rms=float(np.sqrt((r[inl_] ** 2).mean())) if inl_.any() else float("nan"))
+        print(f"Po znovu-segmentaci ({args.regrow:.0f} mm): bodu {len(pts)} (bylo {first['points']}), "
+              f"pridano {len(np.setdiff1d(used, used_first))}, ubrano {len(np.setdiff1d(used_first, used))}")
     inl = np.abs(r) < 5
     q = (pts - t) @ rot
     if not inl.any():
@@ -203,6 +227,7 @@ def main():
     report = {
         "source": {"folder": args.folder.name, "index": args.index, "model": args.model.name},
         "points": {"object": int(len(pts)), "inliers_5mm": int(inl.sum())},
+        "first_fit": first, "regrow_mm": args.regrow,
         "fit": {"inliers_pct": round(100 * float(inl.mean()), 1), "rms_mm": round(best["rms"], 3),
                 "median_abs_mm": round(float(np.median(np.abs(r))), 3),
                 "rotation_model_to_camera": rot.round(6).tolist(), "translation_mm": t.round(3).tolist()},
@@ -212,6 +237,19 @@ def main():
         "time_s": round(elapsed, 1),
     }
     (out / f"{stem}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    # body pro rozbor (fit_residuals.py): label 0 = mimo bbox, 1 = pozadi, 2 = v bbox u pozadi,
+    # 3 = objekt izolovany (vyrazen), 4 = pouzity v konecnem fitu, 5 = v prvnim fitu, po znovu-segmentaci
+    # vyrazen (dal nez --regrow od modelu); resid jen u 4 (jinak nan)
+    label = np.zeros(len(xyz), np.int8)
+    label[inbox] = 2
+    label[mask_bg] = 1
+    label[obj] = 3
+    label[used_first] = 5
+    label[used] = 4
+    resid = np.full(len(xyz), np.nan)
+    resid[used] = r
+    np.savez_compressed(out / f"{stem}_points.npz", xyz=xyz, px=px, label=label, resid=resid,
+                        rot=rot, t=t, plane=np.append(n_bg, d_bg), bbox=np.array([x0, y0, x1, y1]))
 
     view = cv2.cvtColor(img_l, cv2.COLOR_GRAY2BGR)
     kmat = np.array([[fx, 0, cx], [0, k["fy"], cy], [0, 0, 1]])

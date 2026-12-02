@@ -44,7 +44,9 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 - [x] První fit z pohledu na jednu plochu: RMS 0,9 mm, posun v rovině plochy neurčen (viz LOG.md)
 - [x] Pohled na tři strany (2026-12-02): poloha určená ve všech osách, RMS 1,5 mm, opakovatelnost 0,43 mm / 0,23° (viz LOG.md)
 - [x] Symetrie 180°: model je souměrný ve všech osách, čela geometrie nerozliší; horní strana odlitku byla ke kameře vpravo dole (uživatel). Konec označit značkou (fáze 0)
-- [ ] Rozbor zbytků fitu po plochách: proč 20 % bodů mimo 5 mm a RMS 1,5 mm
+- [x] Rozbor odchylek (`fit_residuals.py`, grafy): odlehlé body = pozadí ve výřezu + řídký vzdálený konec; znovu-segmentace → 93–96 % do 5 mm; RMS roste se Z (viz LOG.md)
+- [ ] Vážit body ve fitu podle očekávaného šumu (∝ Z²), ověřit vliv na opakovatelnost natočení (teď 0,34°)
+- [ ] Shluk +8–10 mm na boku v y ≈ 560 mm: změřit odlitek (kde začíná rozšíření od čela), porovnat s modelem
 - [ ] Zpřesnění disparity se sklonem plochy (okno teď na šikmých plochách škodí)
 - [ ] Robustní počáteční poloha (teď jen start do ±50 mm podélně, posuny po 50 mm)
 - [x] Segmentace a fit v `tools/experimental/fit_stl.py` (ověřeno, stejné výsledky)
@@ -55,4 +57,5 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 - Simulace a fit STL (fáze 3a), může běžet souběžně
 
 ## Otevřené otázky
+- Je W49 v místech hmoždinek souměrný, takže stačí poloha až na otočení o 180°? (uživatel zatím neví)
 - Výška kamer nad objektem v prvním setupu? (Model rámu v `media/ram.png` ukazuje ~1,46 m, plán počítá s 1,5–1,7 m na lince.)

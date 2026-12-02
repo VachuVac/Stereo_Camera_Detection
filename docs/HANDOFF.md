@@ -11,7 +11,7 @@ Na lince pro pražce PKK13 W49 se má poloha pražce (a z ní poloha hmoždinek 
 - **Dva počítače.** Notebook u sestavy (Windows, `C:\Users\admin\Desktop\beton_snimani`, host DESKTOP-CNQH821) jen snímá, kamery jsou připojené tam. Server FOTOGRAM-NODE1 (`F:\beton_snimani`, tento repozitář) zpracovává, kamery k němu připojené nejsou.
 - **Kód přes git:** GitHub `https://github.com/VachuVac/beton_snimani` (soukromý). **Commity dělá agent, push dělá uživatel.** Na notebooku uživatel dělá Sync ve VS Code. V commitech ani souborech žádné uvádění agenta jako autora (žádné `Co-Authored-By`). Autor commitů je nastaven lokálně v repozitáři.
 - **Data ručně:** uživatel kopíruje `captures\<složka>` z notebooku do `F:\beton_snimani\captures\`. Data nejsou v gitu (`.gitignore`).
-- **Prostředí:** conda `beton` z `environment.yml` (Python 3.12, pyrealsense2 2.59.1, numpy 2.5.4, opencv 5.0.0) na obou strojích. scipy ani open3d v prostředí nejsou; nová závislost jen přes `environment.yml`.
+- **Prostředí:** conda `beton` z `environment.yml` (Python 3.12, pyrealsense2 2.59.1, numpy 2.5.4, opencv 5.0.0, matplotlib pro grafy) na obou strojích; na serveru lze volat přímo `C:/Users/vachuvac/.conda/envs/beton/python.exe` (rychlejší než `conda run`). scipy ani open3d v prostředí nejsou; nová závislost jen přes `environment.yml`.
 - **Komunikace s uživatelem:** česky. Kdykoli je potřeba něco udělat u kamery, napsat **přesný postup krok po kroku** (co spustit, kam kliknout, co kontrolovat, co zkopírovat zpět). Uživatel chce úkoly bez rozdělování „kdo co dělá“ a nechce formulace typu „shrnutí pro kolegu“. Výsledky vždy zapsat do LOG.md, závěry do SHRNUTI.md.
 - Změny plánu (PLAN.md) schvaluje uživatel. Pořadí úkolů nechal uživatel na agentovi.
 
@@ -29,7 +29,7 @@ Hotovo (detail v SHRNUTI.md a LOG.md):
 
 Pohled na tři strany je hotový (LOG.md 2026-12-02). Otevřené z něj, navržené pořadí:
 1. (vyřešeno) Symetrie 180°: model je souměrný ve všech osách, čela nejdou rozlišit; horní strana odlitku byla ke kameře vpravo dole = plocha z = 0 modelu. Na objektu nejsou žádné nálepky.
-2. Rozbor zbytků fitu po plochách modelu (čelo, bok, horní plocha, hrany): kde je 20 % bodů mimo 5 mm, proč RMS 1,5 mm místo ~1 mm.
+2. (hotovo 2026-12-02) Rozbor odchylek: `fit_residuals.py` kreslí grafy; znovu-segmentace `--regrow` → 93–96 % bodů do 5 mm; šum roste se Z. Další: vážit body podle Z, shluk v y ≈ 560 mm.
 3. Zpřesnění disparity se sklonem plochy (nebo menší okno), aby šikmé plochy nebyly horší než bez zpřesnění.
 4. Robustní start fitu (teď posuny po 50 mm, 26 startů) a zrychlení (KD-strom), pak převod do `tools/`.
 
@@ -57,6 +57,7 @@ a `python tools/experimental/fit_compare.py captures/20261202_142250_prazec_sikm
 | `tools/dots3d.py` | server | 3D body vzoru z páru, `.ply`, rovina RANSAC | ověřeno |
 | `tools/experimental/fit_stl.py` | server | segmentace objektu + ICP proti STL, overlay hran; `--model-up`, `--shifts`, `--refine`, `--iso` | ověřeno na 3 stranách, pomalý, křehký start |
 | `tools/experimental/fit_compare.py` | server | opakovatelnost polohy modelu mezi páry, symetrie 180° | ověřeno |
+| `tools/experimental/fit_residuals.py` | server | grafy odchylek fitu: snímek, plochy modelu, vs. hrana / sklon / Z | ověřeno |
 | `tools/experimental/dot_contrast.py` | server | kontrast teček v sérii, i po oblastech | ověřeno |
 | `tools/stream*.py`, `smoke_test.py` | notebook | starší živé náhledy RGB+hloubka | původní |
 | `tools/legacy/` | – | YOLO detekce, nahrávání .db3, mimo plán | neupravovat |
@@ -94,4 +95,5 @@ Výsledky zpracování jsou v `results/` uvnitř složek. V `meta.json` je u ka�
 - Latence od zastavení pražce k poloze (PLAN.md, oddíl 7).
 - Absolutní přesnost robotů a kalibrace kamera–robot u dodavatele.
 - Reálný pražec W49 pro fázi 6b.
+- Souměrnost W49: vadí robotům, když se poloha pražce určí jen až na otočení o 180° (jsou hmoždinky souměrně)? Pokud ano, musí metoda rozlišit konce (značka, poloha na dopravníku, nesouměrný tvar). Testovací objekt je souměrný ve všech osách. Uživatel zatím neví (2026-12-02).
 - Okolní světlo v hale: podle uživatele spíš méně než v laboratoři; poznámka v PLAN.md fázi 6c schválena jako poznámka, ověřit na místě.
