@@ -17,6 +17,30 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-02 – Fit: váhy bodů podle vzdálenosti a sloučení více snímků
+- Data: `captures/20261202_142250_prazec_sikmo/`, výsledky `results/fit_<i>_ref.*`, `fit_<i>_w700.*`, vícesnímkové `fit_000-001_w700.*` atd.
+- Úpravy `fit_stl.py`: `--weight-z0 Z0` váha bodu (Z0/Z)² ve fitu (σ bodu roste se Z²); `--index 5,6,7` více snímků, každá tečka (spárovaná mezi snímky v levém obraze do 1,5 px) = medián 3D polohy, musí být aspoň v polovině snímků; `--suffix` pro varianty; jemný fit po znovu-segmentaci 30 iterací (reference `_ref` přepočtena se stejným nastavením).
+- Metadata snímků (povolená uživatelem) ve všech 10 snímcích konstantní: nastavení se mezi snímky neměnilo, přeskakování disparity není změnou nastavení.
+- Výsledek (opakovatelnost polohy, `fit_compare.py`, 1σ):
+
+  | varianta | skupin | střed 3D | vzdálený konec | natočení RMS | natočení max |
+  |---|---|---|---|---|---|
+  | 1 snímek, bez vah | 10 | 0,38 mm | 1,06 mm | 0,34° | 0,71° |
+  | **1 snímek, váhy Z0 = 700** | 10 | 0,34 mm | 0,84 mm | **0,19°** | 0,31° |
+  | – jen 8 ms (0–4) | 5 | 0,40 mm | 0,97 mm | 0,19° | 0,35° |
+  | – **jen 12 ms (5–9)** | 5 | **0,27 mm** | 0,53 mm | **0,16°** | 0,23° |
+  | 2 snímky (medián), bez vah | 5 | 0,41 mm | 1,06 mm | 0,14° | 0,21° |
+  | **2 snímky, váhy** | 5 | **0,16 mm** | 0,42 mm | **0,07°** | 0,09° |
+  | 3 snímky, váhy | 3 | 0,38 mm | 0,94 mm | 0,11° | 0,13° |
+  | 5 snímků, váhy (8 ms vs. 12 ms) | 2 | 0,35 mm | 0,92 mm | 0,09° | 0,09° |
+
+- Hodnocení:
+  - **Váhy podle vzdálenosti zlepší natočení ~2×** (0,34 → 0,19°) bez ztráty jinde. 12 ms je lepší než 8 ms. Jeden snímek 12 ms s vahami: 3σ ≈ 0,8 mm a 0,5° → poloha v cíli, natočení na hraně cíle (0,5°).
+  - Slučování snímků vypadá užitečně (2 snímky + váhy 0,16 mm a 0,07°), ale skupin je jen 2–5, odhad σ je hrubý a nekonzistentní (3 snímky vyšly hůř než 2). Skupiny po 3 a 5 míchají 8 a 12 ms. **K rozhodnutí potřeba delší série** (např. 30 párů při 12 ms).
+  - Medián přes 5 snímků neodstraní odlehlé body na vzdáleném přechodu úplně (`results/view3d_005-006-007-008-009_w700.png`): chyba tam není jen náhodná mezi snímky.
+- Nový nástroj `tools/experimental/fit_view3d.py`: STL model v poloze z fitu a na něm body kamery obarvené odchylkou; `results/view3d_<i>.png` (4 pohledy) a `view3d_<i>.html` (interaktivní, otáčení myší, bez internetu). Ověřeno: PNG zkontrolováno, skript HTML prošel kontrolou syntaxe a během s napodobeným prohlížečem (node).
+- Další krok: delší série 12 ms pro statistiku slučování snímků; návrh přechodu na dvě kamery (čeká na schválení uživatele).
+
 ## 2026-12-02 – Rozbor odchylek fitu ze tří stran, znovu-segmentace
 - Data: `captures/20261202_142250_prazec_sikmo/`, všech 10 párů. Výstupy `results/fit_<i>.*`, `fit_<i>_points.npz`, grafy `results/resid_<i>_snimek.png`, `resid_<i>_plochy.png`, `resid_<i>_grafy.png`, čísla `resid_<i>.json`.
 - Nový nástroj `tools/experimental/fit_residuals.py` (matplotlib, přidán do `environment.yml`): body obarvené odchylkou ve snímku, odchylky rozložené na plochy modelu (velká plocha, bok = obrysová stěna, čelo), odchylka vs. vzdálenost od hrany, úhel pohledu a vzdálenost od kamery.

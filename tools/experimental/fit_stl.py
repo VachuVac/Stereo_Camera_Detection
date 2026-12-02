@@ -21,6 +21,7 @@ Na sikmych plochach zhorsuje zpresneni disparity oknem vysledek, pouzit --refine
 
 Spusteni:
   python tools/experimental/fit_stl.py captures/20261201_144146_prazec --index 7 --bbox 200,300,1110,560
+  python tools/experimental/fit_stl.py ... --index 5,6,7 --weight-z0 700   (3 snimky, vahy podle Z)
   python tools/experimental/fit_stl.py captures/20261202_142250_prazec_sikmo --index 7 --bbox 520,230,930,570       --up 0.08,-0.82,-0.56 --model-up x --iso 3,40 --refine 0 \n      --shifts=-300,-250,-200,-150,-100,-50,0,50,100,150,200,250,300
 """
 import argparse
@@ -42,7 +43,11 @@ TRIMS = (80, 40, 20, 10, 5)
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("folder", type=Path)
-    p.add_argument("--index", type=int, default=0)
+    p.add_argument("--index", default="0",
+                   help="index paru, nebo vic paru 0,1,2: kazda tecka = median 3D polohy pres snimky (objekt stoji)")
+    p.add_argument("--suffix", default="", help="pripona vystupnich souboru (varianty), napr. _w700")
+    p.add_argument("--weight-z0", type=float, default=0,
+                   help="vaha bodu (z0/Z)^2 podle ocekavaneho sumu (sigma ~ Z^2), z0 v mm; 0 = bez vah, vychozi: %(default)s")
     p.add_argument("--model", type=Path, default=ROOT / "test_object" / "test_object_model.stl")
     p.add_argument("--bbox", default="0,0,99999,99999", help="x0,y0,x1,y1 oblast objektu v levem IR")
     p.add_argument("--min-offset", type=float, default=30, help="mm pred rovinou pozadi, vychozi: %(default)s")
@@ -89,8 +94,9 @@ def nearest(x, y):
     return idx
 
 
-def icp(points, model, normals, rot, t, iters, trim):
-    """Poloha modelu v kamere: x_cam = rot @ x_model + t. Bod se paruje jen s plochou natocenou ke kamere."""
+def icp(points, model, normals, rot, t, iters, trim, pw=None):
+    """Poloha modelu v kamere: x_cam = rot @ x_model + t. Bod se paruje jen s plochou natocenou ke kamere.
+    pw: vaha bodu (1/sigma), None = stejne vahy."""
     for _ in range(iters):
         q = (points - t) @ rot
         j = nearest(q, model)
@@ -98,6 +104,8 @@ def icp(points, model, normals, rot, t, iters, trim):
         r = ((q - model[j]) * n).sum(1)
         facing = ((n @ rot.T) * points).sum(1) < 0
         w = ((np.abs(r) < trim) & facing).astype(float)
+        if pw is not None:
+            w = w * pw
         a = np.hstack([np.cross(q, n), n]) * w[:, None]
         x = np.linalg.lstsq(a, -r * w, rcond=None)[0]
         d_rot = cv2.Rodrigues(x[:3].reshape(3, 1))[0]
@@ -130,19 +138,38 @@ def main():
     k = cam["intrinsics"]["ir1"]
     fx, cx, cy = k["fx"], k["ppx"], k["ppy"]
     base = abs(cam["extrinsics_ir1_to_ir2"]["translation_m"][0]) * 1000
-    img_l = cv2.imread(str(args.folder / f"{serial}_ir1_{args.index:03d}.png"), cv2.IMREAD_GRAYSCALE)
-    img_r = cv2.imread(str(args.folder / f"{serial}_ir2_{args.index:03d}.png"), cv2.IMREAD_GRAYSCALE)
-
+    indices = [int(v) for v in str(args.index).split(",")]
     t0 = time.perf_counter()
-    left, _ = D.detect_dots(img_l, 8)
-    right, _ = D.detect_dots(img_r, 8)
-    il, ir, _ = D.match(left, right, D.patches(img_l, left), D.patches(img_r, right),
-                        fx * base / 4000, fx * base / 400, 1.0, 0.6)
-    px = left[il]
-    rr = right[ir].copy()
-    if args.refine:
-        rr[:, 0] += D.refine_disparity(img_l, img_r, px, rr, args.refine)
-    xyz, _ = D.triangulate(px, rr, fx, cx, cy, base)
+    frames = []
+    for idx in indices:
+        im_l = cv2.imread(str(args.folder / f"{serial}_ir1_{idx:03d}.png"), cv2.IMREAD_GRAYSCALE)
+        im_r = cv2.imread(str(args.folder / f"{serial}_ir2_{idx:03d}.png"), cv2.IMREAD_GRAYSCALE)
+        left, _ = D.detect_dots(im_l, 8)
+        right, _ = D.detect_dots(im_r, 8)
+        il, ir, _ = D.match(left, right, D.patches(im_l, left), D.patches(im_r, right),
+                            fx * base / 4000, fx * base / 400, 1.0, 0.6)
+        px_i = left[il]
+        rr = right[ir].copy()
+        if args.refine:
+            rr[:, 0] += D.refine_disparity(im_l, im_r, px_i, rr, args.refine)
+        xyz_i, _ = D.triangulate(px_i, rr, fx, cx, cy, base)
+        frames.append((px_i, xyz_i))
+    img_l = cv2.imread(str(args.folder / f"{serial}_ir1_{indices[0]:03d}.png"), cv2.IMREAD_GRAYSCALE)
+    px, xyz = frames[0]
+    if len(frames) > 1:
+        # tecka v dalsich snimcich = nejblizsi detekce do 1,5 px v levem obraze; median 3D pres snimky,
+        # tecka musi byt aspon v polovine snimku
+        stack = np.full((len(frames), len(px), 3), np.nan)
+        stack[0] = xyz
+        for f_i, (px_f, xyz_f) in enumerate(frames[1:], 1):
+            d2 = ((px[:, None] - px_f[None]) ** 2).sum(-1)
+            j = d2.argmin(1)
+            ok = d2[np.arange(len(px)), j] < 1.5 ** 2
+            stack[f_i, ok] = xyz_f[j[ok]]
+        seen = np.isfinite(stack[:, :, 2]).sum(0)
+        keep = seen * 2 >= len(frames)
+        px, xyz = px[keep], np.nanmedian(stack[:, keep], axis=0)
+        print(f"Snimky {indices}: tecek v prvnim {len(frames[0][0])}, v aspon polovine snimku {keep.sum()}")
 
     n_bg, d_bg, mask_bg = D.ransac_plane(xyz, 8)
     if n_bg[2] > 0:
@@ -208,8 +235,9 @@ def main():
         _, _, r_all = icp(xyz[cand], model, normals, rot, t, 0, 0)
         used = cand[np.abs(r_all) < args.regrow]
         pts = xyz[used]
+        pw = (args.weight_z0 / pts[:, 2]) ** 2 if args.weight_z0 > 0 else None
         for trim in (args.regrow, 5):
-            rot, t, r = icp(pts, model, normals, rot, t, 15, trim)
+            rot, t, r = icp(pts, model, normals, rot, t, 30, trim, pw)
         inl_ = np.abs(r) < 5
         best = dict(best, rms=float(np.sqrt((r[inl_] ** 2).mean())) if inl_.any() else float("nan"))
         print(f"Po znovu-segmentaci ({args.regrow:.0f} mm): bodu {len(pts)} (bylo {first['points']}), "
@@ -223,9 +251,10 @@ def main():
 
     out = args.folder / "results"
     out.mkdir(exist_ok=True)
-    stem = f"fit_{args.index:03d}"
+    stem = "fit_" + "-".join(f"{i:03d}" for i in indices) + args.suffix
     report = {
-        "source": {"folder": args.folder.name, "index": args.index, "model": args.model.name},
+        "source": {"folder": args.folder.name, "index": "-".join(f"{i:03d}" for i in indices),
+                   "model": args.model.name, "weight_z0": args.weight_z0},
         "points": {"object": int(len(pts)), "inliers_5mm": int(inl.sum())},
         "first_fit": first, "regrow_mm": args.regrow,
         "fit": {"inliers_pct": round(100 * float(inl.mean()), 1), "rms_mm": round(best["rms"], 3),

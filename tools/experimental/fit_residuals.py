@@ -40,8 +40,9 @@ FACE_COLORS = ("tab:blue", "tab:orange", "tab:green")
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("folder", type=Path)
-    p.add_argument("--index", type=int, default=0)
+    p.add_argument("--index", default="0", help="index paru nebo vicesnimkoveho fitu, napr. 0 nebo 000-001-002")
     p.add_argument("--model", type=Path, default=ROOT / "test_object" / "test_object_model.stl")
+    p.add_argument("--suffix", default="", help="pripona souboru varianty (jako u fit_stl.py)")
     p.add_argument("--crop", default="", help="x0,y0,x1,y1 vyrez snimku, vychozi: bbox z fitu + okraj")
     return p.parse_args()
 
@@ -66,7 +67,10 @@ def classify(q, n, lo, hi):
 def main():
     args = parse_args()
     res = args.folder / "results"
-    stem = f"fit_{args.index:03d}"
+    tag = (args.index if "-" in args.index else f"{int(args.index):03d}")
+    first_idx = int(tag.split("-")[0])
+    tag += args.suffix
+    stem = f"fit_{tag}"
     d = np.load(res / f"{stem}_points.npz")
     xyz, px, label, resid = d["xyz"], d["px"], d["label"], d["resid"]
     rot, t = d["rot"], d["t"]
@@ -122,11 +126,11 @@ def main():
         report["vzdalenost_z"][f"{a}-{a + 100} mm"] = stats((p_cam[:, 2] >= a) & (p_cam[:, 2] < a + 100))
     for a, b in ((0, 30), (30, 50), (50, 65), (65, 75), (75, 90)):
         report["uhel_pohledu"][f"{a}-{b} st"] = stats((incid >= a) & (incid < b))
-    (res / f"resid_{args.index:03d}.json").write_text(json.dumps(report, indent=2, ensure_ascii=False),
+    (res / f"resid_{tag}.json").write_text(json.dumps(report, indent=2, ensure_ascii=False),
                                                        encoding="utf-8")
 
     # --- 1. snimek ---
-    img = cv2.imread(str(args.folder / f"{serial}_ir1_{args.index:03d}.png"), cv2.IMREAD_GRAYSCALE)
+    img = cv2.imread(str(args.folder / f"{serial}_ir1_{first_idx:03d}.png"), cv2.IMREAD_GRAYSCALE)
     if args.crop:
         cx0, cy0, cx1, cy1 = (int(v) for v in args.crop.split(","))
     else:
@@ -162,9 +166,9 @@ def main():
     ax.set_ylim(cy1, cy0)
     fig.colorbar(sc, ax=ax, fraction=0.03, label="odchylka od modelu [mm] (+ pred plochou, - za ni)")
     ax.legend(loc="lower right", fontsize=8)
-    ax.set_title(f"{args.folder.name}, par {args.index}: body vzoru a odchylka od modelu (zelene hrany modelu)")
+    ax.set_title(f"{args.folder.name}, par {tag}: body vzoru a odchylka od modelu (zelene hrany modelu)")
     fig.tight_layout()
-    fig.savefig(res / f"resid_{args.index:03d}_snimek.png", dpi=110)
+    fig.savefig(res / f"resid_{tag}_snimek.png", dpi=110)
     plt.close(fig)
 
     # --- 2. rozlozene plochy ---
@@ -192,7 +196,7 @@ def main():
         ax.set_aspect("equal")
     fig.colorbar(sc, ax=axs, fraction=0.02, label="odchylka [mm]")
     fig.suptitle("Odchylky rozlozene na plochy modelu (sede = plocha modelu, trojuhelniky = mimo 5 mm)")
-    fig.savefig(res / f"resid_{args.index:03d}_plochy.png", dpi=110)
+    fig.savefig(res / f"resid_{tag}_plochy.png", dpi=110)
     plt.close(fig)
 
     # --- 3. grafy ---
@@ -230,13 +234,13 @@ def main():
     axs[2].set_xlabel("uhel pohledu na plochu [st] (0 = kolmo, 90 = tecne)")
     axs[2].set_title("Odchylka vs. sikmost plochy")
     fig.tight_layout()
-    fig.savefig(res / f"resid_{args.index:03d}_grafy.png", dpi=110)
+    fig.savefig(res / f"resid_{tag}_grafy.png", dpi=110)
     plt.close(fig)
 
     print(json.dumps({k_: report[k_] for k_ in ("vsechny", "plochy")}, ensure_ascii=False, indent=1))
     print("od hrany:", {k_: (v["bodu"], v["do_5mm_pct"], v["rms_do_5mm"]) for k_, v in report["od_hrany"].items()})
     print("uhel:", {k_: (v["bodu"], v["do_5mm_pct"], v["rms_do_5mm"]) for k_, v in report["uhel_pohledu"].items()})
-    print(f"Ulozeno: {res / f'resid_{args.index:03d}'}_*.png, .json")
+    print(f"Ulozeno: {res / f'resid_{tag}'}_*.png, .json")
     return 0
 
 

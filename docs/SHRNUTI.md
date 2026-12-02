@@ -45,7 +45,9 @@ Stav k 2026-12-02. Podrobnosti a data ke každému bodu jsou v [LOG.md](LOG.md),
 - **Odchylky rostou se vzdáleností od kamery** (RMS ~1 mm na 0,7 m, ~2–2,5 mm na 1,0–1,1 m), odpovídají chybě disparity 0,1–0,2 px bez zpřesnění. Na blízkosti hrany ani na sklonu plochy (35–75°) zřetelně nezávisí. Medián kolem nuly → šum, ne chyba tvaru.
 - Shluk +8–10 mm na přechodu u vzdáleného konce (y ≈ 560 mm, Z ≈ 1,05 m) není chyba tvaru (odlitek sedí s modelem na ±2–3 mm, změřeno uživatelem): tytéž tečky jsou v jiném snímku v pořádku, jde o přerušovanou chybu disparity ~0,5 px na vzdálených slabších tečkách, častější při 8 ms než 12 ms.
 - Opakovatelnost se znovu-segmentací: střed 0,38 mm, natočení 0,34° (1σ); vzdálené šumivé body zhoršují natočení → vážit body podle očekávaného šumu.
-- Segmentace a fit: `tools/experimental/fit_stl.py`, porovnání poloh `fit_compare.py`, grafy odchylek `fit_residuals.py`.
+- **Váhy bodů podle vzdálenosti** (Z0/Z)² zlepší opakovatelnost natočení ~2×: jeden snímek 12 ms → střed 0,27 mm, natočení 0,16° (1σ), tj. 3σ ≈ 0,8 mm a 0,5°. 12 ms lepší než 8 ms.
+- Sloučení 2 snímků (medián polohy každé tečky) + váhy: 0,16 mm a 0,07°, ale jen z 5 skupin; potvrdit delší sérií.
+- Segmentace a fit: `tools/experimental/fit_stl.py`, porovnání poloh `fit_compare.py`, grafy odchylek `fit_residuals.py`, 3D pohled model + body `fit_view3d.py`.
 
 ## Důsledky pro linku (pro fázi 6)
 - Okolní světlo: v laboratoři ubírá kontrast vzoru ~2×. V hale má být podle uživatele spíš méně světla, tedy laboratoř je spíš horší případ. Ověřit na místě; kdyby bylo světla víc, pomůže silný projektor, krátká expozice, úzkopásmový filtr.

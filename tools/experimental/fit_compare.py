@@ -28,8 +28,10 @@ ROOT = Path(__file__).resolve().parents[2]
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("folder", type=Path)
-    p.add_argument("--index", default="", help="indexy paru, napr. 5,6,7; vychozi: vsechny fit_*.json")
+    p.add_argument("--index", default="", help="indexy paru, napr. 5,6,7, nebo vicesnimkove fity 000-001-002,003-004-005; "
+                                              "vychozi: vsechny fit_*.json")
     p.add_argument("--model", type=Path, default=ROOT / "test_object" / "test_object_model.stl")
+    p.add_argument("--suffix", default="", help="pripona souboru varianty (jako u fit_stl.py)")
     p.add_argument("--model-up", choices=("x", "z"), default="z", help="osa modelu nahoru, vychozi: %(default)s")
     return p.parse_args()
 
@@ -38,7 +40,8 @@ def main():
     args = parse_args()
     res = args.folder / "results"
     if args.index:
-        files = [res / f"fit_{int(i):03d}.json" for i in args.index.split(",")]
+        files = [res / (f"fit_{tok}{args.suffix}.json" if "-" in tok else f"fit_{int(tok):03d}{args.suffix}.json")
+                 for tok in args.index.split(",")]
     else:
         files = sorted(res.glob("fit_*.json"))
     tri = load_stl(args.model).reshape(-1, 3)
@@ -73,13 +76,13 @@ def main():
     mean = pts.mean(0)
     r_mean = np.linalg.svd(sum(row["rot"] for row in rows))
     r_mean = r_mean[0] @ np.diag([1, 1, np.linalg.det(r_mean[0] @ r_mean[2])]) @ r_mean[2]
-    print("par  otoc  inl %  RMS mm   stred dX dY dZ [mm]      konec0 |d| konec1 |d| [mm]  uhel [st]")
+    print("        par  otoc  inl %  RMS mm   stred dX dY dZ [mm]      konec0 |d| konec1 |d| [mm]  uhel [st]")
     angles = []
     for row, p in zip(rows, pts):
         d = p - mean
         ang = np.degrees(np.linalg.norm(cv2.Rodrigues(row["rot"] @ r_mean.T)[0]))
         angles.append(ang)
-        print(f"{row['index']:3d}  {'ano' if row['flipped'] else 'ne ':3s}  {row['inl']:5.1f}  {row['rms']:6.3f}"
+        print(f"{str(row['index']):>11s}  {'ano' if row['flipped'] else 'ne ':3s}  {row['inl']:5.1f}  {row['rms']:6.3f}"
               f"   {d[0, 0]:+6.2f} {d[0, 1]:+6.2f} {d[0, 2]:+6.2f}"
               f"      {np.linalg.norm(d[1]):6.2f}     {np.linalg.norm(d[2]):6.2f}    {ang:6.3f}")
     sd = pts.std(0, ddof=1) if len(rows) > 1 else np.zeros_like(pts[0])
