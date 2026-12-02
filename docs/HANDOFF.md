@@ -1,6 +1,6 @@
 # Předání práce mezi sezeními
 
-Stav k 2026-12-02, druhá pracovní session. **Nová session začíná tady**, pak [SHRNUTI.md](SHRNUTI.md) (co víme), [TASKS.md](TASKS.md) (otevřené úkoly) a horní záznamy [LOG.md](LOG.md). Celý plán: [PLAN.md](PLAN.md). Pravidla pro agenta: [../CLAUDE.md](../CLAUDE.md).
+Stav k 2026-12-02, druhá pracovní session. **Nová session začíná tady**, pak [SHRNUTI.md](SHRNUTI.md) (co víme), [FIT.md](FIT.md) (jak funguje fit a jak číst grafy), [TASKS.md](TASKS.md) (otevřené úkoly) a horní záznamy [LOG.md](LOG.md). Celý plán: [PLAN.md](PLAN.md). Pravidla pro agenta: [../CLAUDE.md](../CLAUDE.md).
 
 ## 1. O co jde
 
