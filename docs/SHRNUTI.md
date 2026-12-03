@@ -1,6 +1,6 @@
 # Shrnutí: co víme
 
-Stav k 2026-12-02. Podrobnosti a data ke každému bodu jsou v [LOG.md](LOG.md), plán v [PLAN.md](PLAN.md), otevřené úkoly v [TASKS.md](TASKS.md). Tento soubor aktualizovat, když se změní některý závěr.
+Stav k 2026-12-03. Podrobnosti a data ke každému bodu jsou v [LOG.md](LOG.md), plán v [PLAN.md](PLAN.md), otevřené úkoly v [TASKS.md](TASKS.md). Tento soubor aktualizovat, když se změní některý závěr.
 
 ## Kamery (K1)
 - Dvě D457 v USB režimu (hlásí se jako D455), sériová čísla **341522302751** a **342622302764**. Obě FW **5.17.3.10** (SDK 2.59.1 pro D455 USB vyžaduje ≥ 5.17.3.10), USB 3.2, každá na vlastním USB řadiči notebooku.
@@ -55,10 +55,13 @@ Stav k 2026-12-02. Podrobnosti a data ke každému bodu jsou v [LOG.md](LOG.md),
 - Dvě kamery proti sobě na zmenšené maketě rámu, fit 3D skenu objektu, výstup střed díry pro šroub (~5 mm), čas na měření ~30 s. Podrobně PLAN.md 2a.
 - Opakovatelnost jedné kamery (0,19 mm, 0,08°) je hluboko pod 5 mm; rozhoduje přesnost a spojení dvou kamer.
 
-## Maketa se dvěma kamerami (2026-12-03, zpracování rozpracováno)
+## Maketa se dvěma kamerami (2026-12-03)
 - Kříž i rovina naměřeny postupně jedním kabelem. Expozice 12 ms a záběr v pořádku, ~850–900 teček na bloku z každé kamery.
-- ChArUco značky jsou na ~1 m nečitelné (buňka 1,5–2 px); použitelné jsou jen rohy šachovnice. Rozměr desky ze sterea jedné kamery sedí na 0,5 % (kříž p1).
-- Kamery na stativech se při přepojování kabelu pohybují (B o 3,5–7 px). Pro další měření nutné pevné uchycení a dva kabely.
+- ChArUco značky jsou na ~1 m nečitelné (buňka 1,5–2 px); použitelné jsou jen rohy šachovnice.
+- Kamery na stativech se při přepojování kabelu pohybují (B o 3,5–7 px, A o 3 px). Pro další měření nutné pevné uchycení a dva kabely.
+- **Kalibrace A–B z desky:** rohy šachovnice z černých polí a přímek mřížky (reprojekce ~0,15 px), poloha desky z L + P IR. Mezi dvěma polohami desky shoda ±1,2 mm a ±0,06°. Stereo vidí desku o 0,7–0,9 % větší (tisk nebo měřítko hloubky, neověřeno). Rektifikace má soustavný rozdíl y L/P ~0,18 px (A +, B −).
+- **Fit bloku z jedné kamery na maketě:** 93–94 % bodů do 5 mm, RMS 1,6–1,9 mm. Opakovatelnost kříž 0,2 mm a 0,1–0,2° (1σ); v rovině (kamera se dívá podél osy bloku) horší, poloha podél délky občas ujede.
+- **Nevyřešeno: kalibrace z bloku a z desky se liší o ~35 mm a ~1,2°** (hlavně podél délky bloku), proto spojený fit dává jen ~77 % bodů do 5 mm. Pohyb kamer ani posun disparity to nevysvětlí; model zkrácený na ~740 mm rozdíl zmenší na 7–18 mm. Čeká na změření odlitku, tisku a vzdálenosti kamer (LOG 2026-12-03).
 
 ## Důsledky pro linku (pro fázi 6)
 - Okolní světlo: v laboratoři ubírá kontrast vzoru ~2×. V hale má být podle uživatele spíš méně světla, tedy laboratoř je spíš horší případ. Ověřit na místě; kdyby bylo světla víc, pomůže silný projektor, krátká expozice, úzkopásmový filtr.

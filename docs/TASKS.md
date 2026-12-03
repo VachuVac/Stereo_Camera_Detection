@@ -59,14 +59,17 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 ### Další fáze: dvě kamery proti sobě (schváleno 2026-12-02, PLAN.md 2a)
 - [x] Zmenšená maketa rámu: měřítko 0,30, rozměry v [MAKETA.md](MAKETA.md). Staví uživatel; doplnit vodorovnou polohu kamer na rámu (X)
 - [x] Kamery proti sobě postupně (jen 1 kabel USB 3.2): kříž a rovina naměřeny 2026-12-03 (LOG.md); kamera B se při přepojení pohnula
-- [ ] Zpracování makety 2026-12-03: detekce desky ve všech snímcích, kalibrace A–B z desky i z bloku, fity, spojený fit, kříž vs. rovina (HANDOFF.md oddíl 4)
+- [x] Zpracování makety 2026-12-03: deska ve všech snímcích, kalibrace z desky (±1,2 mm, ±0,06°), fity 40 párů, kalibrace z bloku, spojený fit (LOG.md)
+- [ ] **Nesrovnalost blok vs. deska ~35 mm a ~1,2°:** změřit délku odlitku (horní hrana, oba boky), rozměr šachovnice na tisku (11 polí = 352 mm, 8 polí = 256 mm), vzdálenost kamer (pokud sestava stojí); pak rozhodnout, co chybuje
+- [ ] Spojený fit a srovnání kříž vs. rovina vyhodnotit až po vyřešení nesrovnalosti
+- [ ] Fit: zabránit ujetí podél délky (rovina A pár 5, rovina B pár 4) a kontrolovat počet bodů
 - [ ] Zopakovat s pevně uchycenými kamerami a dvěma kabely, větší deska pro kalibraci na ~1 m
 - [ ] Test rušení projektorů: obě svítí / jen A / jen B / střídání po snímcích, stejná scéna, 10 párů od každé varianty. Očekávání: při současném svícení víc teček a možná víc chybných spárování; měřítko = počet teček na objektu, podíl skokanů (`fit_jitter3d.py`), opakovatelnost fitu.
 - [x] Snímací skript `tools/capture_2cam.py` (stavy emitorů AB/A/B/0, série nebo střídání, náhled). Bez kamer na serveru neověřen, ověří se u sestavy
 - [x] Tiskový soubor ChArUco: `tools/make_charuco.py` → `vystupy/kalibrace/charuco_11x8_32mm_A3.pdf` (detekce na vygenerovaném obrázku ověřena)
 - [x] ChArUco vytištěno na A3 a zkontrolováno (2026-12-03): první tisk se zmenšil na ~96 % (přizpůsobení stránce), nový tisk na 100 % sedí
-- [ ] Kalibrační skript ChArUco (poloha kamery B vůči A), až budou snímky
-- [ ] Fit jednoho modelu na spojená mračna obou kamer.
+- [x] Kalibrační skript (poloha kamery B vůči A): `tools/experimental/calib_pair.py`, jen rohy šachovnice
+- [x] Fit jednoho modelu na spojená mračna obou kamer: `tools/experimental/fit_2cam.py` (výsledek čeká na nesrovnalost výše)
 - [ ] 3D sken testovacího objektu (uživatel) → model pro fit; porovnat se STL z návrhu.
 - [ ] Výstup fitu: střed díry pro šroub v souřadnicích sestavy; mapa odchylek tvaru odlitku od skenu.
 

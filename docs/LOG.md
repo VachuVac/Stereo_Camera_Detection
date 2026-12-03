@@ -17,6 +17,36 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-03 – Maketa: zpracování – kalibrace A–B z desky a z bloku, fity, spojený fit
+- Data: viz záznam níže (stejný den). Čísla: kalibrace z desky `captures/20261203_115717_rovina_charuco_p2_A/results/calib_pair_rovina.json` (+ `_mono`), `captures/20261203_110720_charuco_p2_A/results/calib_pair_kriz.json` (+ `_mono`), staré polohy B `..._115635_rovina_charuco_p1_A/results/calib_pair_rovina_p1.json`, `..._110146_charuco_p1_A/results/calib_pair_kriz_p1.json`; fity `results/fit_000..009.json` ve složkách `maketa2_A/B`, `rovina_blok2_A/B`; spojení `captures/20261203_111216_maketa2_A/results/fit_2cam.json` a `captures/20261203_120011_rovina_blok2_A/results/fit_2cam.json` (rovina bez páru 4); obrázky hran `vystupy/<složka>/detail/fit_<i>_hrany.png`.
+- **Detekce desky ve všech snímcích** (`calib_pair.py` přepsán): černá pole jako samostatné čtyřúhelníky po adaptivním prahu (značky leží v bílých polích, s černými nesplývají), vnitřní roh = místo dotyku rohů dvou černých polí (limit 0,6 strany pole), seřazení homografií z obrysu. Deska nalezena ve všech 10 snímcích, L i P (dřív 4 z 10 L). Úhlopříčka +4 % u roviny p2/p3 nebyla posunutá pole, ale šum disparity (0,3 px ≈ 5 mm v Z na 1 m).
+- **Zpřesnění rohů přímkami mřížky** místo `cornerSubPix` (značky ~2 px od rohu ho stahují): každá čára mřížky proložená hranami polí, rohy = průsečíky. Poloha desky pak ze společného fitu L + P IR (známá základna). Všech 10 snímků:
+
+  | | cornerSubPix (4 px) | přímky | přímky + fit L+P |
+  |---|---|---|---|
+  | reprojekce L | 0,36–0,74 px | 0,11–0,18 px | (L+P 0,24–0,30 px) |
+  | rozdíl y L/P (σ) | 0,16–0,62 px | 0,04–0,12 px | |
+  | rovinnost desky ze sterea (σ) | 1,6–3,2 mm | 0,24–0,86 mm | |
+  | rovina p2 vs. p3 (B v klidu) | 8,1 mm, 0,53° | 4,0 mm, 0,19° | **2,4 mm, 0,12°** |
+  | rovina p1 vs. p2 (B posun 3,5 px) | 9,7 mm, 0,74° | 2,7 mm, 0,43° | 1,3 mm, 0,38° |
+  | kříž p1 vs. p2 (B posun 7,1 px) | 1,9 mm, 0,64° | 3,8 mm, 0,52° | 3,7 mm, 0,50° |
+
+- **Kalibrace z desky:** rovina (p2 + p3) B v A t = (101,1; −1128,2; 929,2) mm, vzdálenost kamer 1465 mm, shoda poloh desky ±1,2 mm a ±0,06°. Kříž (jen p2) t = (61,9; −1125,5; 945,1) mm, 1471 mm.
+- **Nesrovnalost 1 – měřítko desky ze sterea 1,007–1,009** ve všech 10 snímcích u obou kamer (fit L+P s volným měřítkem). Buď tisk není přesně 32,0 mm na pole (~+0,8 %), nebo hloubka obou kamer je o ~0,8 % delší. Rozhodne změření tisku pravítkem.
+- **Nesrovnalost 2 – soustavný rozdíl y stejného rohu v L a P:** kamera A +0,15 až +0,20 px, B −0,17 až −0,18 px ve všech snímcích (rektifikace má dát 0). Malá odchylka tovární rektifikace; párování teček (tolerance 1 px) neruší.
+- **Fit bloku z každé kamery** (`fit_stl.py --model-up z --refine 0 --weight-z0 800 --iso 3,40 --shifts=-150..150/50`, `--up` = normála podlahy z `dots3d` otočená ke kameře, bbox kříž A 450,220,820,640, B 450,280,830,650, rovina A 580,190,800,620, B 540,280,740,680): 40 párů, 89–97 % bodů do 5 mm, RMS 1,5–2,0 mm, 110–177 bodů na bloku. Hrany modelu sedí v obraze. Vadné: rovina B pár 4 (71 bodů, chybná poloha), rovina A pár 5 (posunutý podél délky).
+- Opakovatelnost polohy bloku (1σ, srovnané souměrné varianty): **kříž** A samotná střed 0,23 mm / natočení 0,11°, B 0,20 mm / 0,21°, spojený 0,22 mm / 0,11°; **rovina** (bez páru 4) A 6,3 mm / 0,96° (pár 5 ujel podél délky – A se dívá podél osy bloku), B 1,9 mm / 0,62°. Kříž je výrazně stabilnější.
+- **Nesrovnalost 3 (hlavní) – kalibrace z bloku nesouhlasí s deskou:** T_AB = T_A_blok · T_B_blok⁻¹ (souměrnost vybrána nejblíž desce) se od desky liší o **35 mm (kříž) a 38 mm (rovina) v místě bloku** a o 1,1–1,5°, u všech párů stejně (rozptyl párů kříž 4 mm a 0,27°). Vzdálenost kamer z bloku 1517–1520 mm, z desky 1465–1471 mm (+3,3 %). Rozdíl leží hlavně podél délky bloku (34–37 mm), napříč 4–10 mm, svisle ~2 mm. Spojený fit s kalibrací z desky: jen 74–80 % bodů do 5 mm, RMS 2,0–2,1 mm (jednotlivé kamery 93–94 %, 1,6–1,9 mm); čelo viděné z B leží 36 mm uvnitř modelu.
+- Ověřené příčiny:
+  - **pohyb kamer při přepojení** (fázová korelace pozadí po mediánovém filtru, emitor vyp vs. zap; kontrola B p1→p2 dala 6,8 px proti 7,1 px v LOG): kříž A se mezi deskou p2 a `maketa2_A` posunula o **3,0 px** (~0,26°, na bloku ~5 mm), rovina B o 0,6 px, ostatní 0. Rozdíl 35–38 mm to nevysvětlí; kalibrace z desky pro kříž je ale pro `maketa2_A` zatížená ~5 mm;
+  - **posun disparity** δ 0–1 px u obou kamer (body přepočtené, bloky znovu fitované, srovnání s deskou jen z levého IR): rozdíl zůstává 31–43 mm → ne;
+  - **kratší odlitek, než je model**: body z obou kamer přes desku dávají délku ~740 mm (čelo z A na y = 772,5, body B končí na y ≈ 33 resp. 739), žádná kamera nevidí horní plochu až ke vzdálenému konci (chybí 42–67 mm). Model zkrácený ve střední rovné části: 755 mm → rozdíl 20 / 15 mm, 740 mm → 18 / 6,6 mm (rovina / kříž), fity jednotlivých kamer stejně dobré (93–95 %). **Část rozdílu vysvětluje**, natočení ~1,1–1,2° zůstává. Spojený fit se zkráceným modelem se nezlepší (77 %).
+  - podlaha jako nezávislá kontrola (rovina z `dots3d` v B převedená do A): deska 0,85–1,0° a 7–9 mm, blok 0,4–0,8° a 3–6 mm. Nerozhodne (sama závisí na hloubce).
+- Hodnocení: kalibrace z desky je vnitřně konzistentní (±1,2 mm, ±0,06°), fity jednotlivých kamer taky (kříž 0,2 mm, 0,1°), **ale navzájem nesouhlasí o ~35 mm a ~1,2°**. Bez skutečných rozměrů (délka odlitku, rozměr tisku, vzdálenost kamer) nelze rozhodnout, která strana chybuje. Spojený fit zatím nemá smysl hodnotit.
+- Další krok: změřit délku odlitku, rozměr šachovnice na tisku a (pokud sestava stojí) vzdálenost kamer.
+
+---
+
 ## 2026-12-03 – Maketa: dvě kamery „do kříže“ a „v rovině“, postupně jedním kabelem
 - Sestava: blok leží na velké ploše na podlaze (pod konci papíry), kamery A = 341522302751, B = 342622302764 na stativech proti sobě, ~850 mm nad podlahou (měřeno nepřesně, ± několik mm), sklon od svislé A ~40°, B ~46° (z normály podlahy). Jen jeden kabel USB 3.2: kamery snímané postupně, kabel se přepojoval. 12 ms, 360 mW, gain 16, Y8 1280 × 800. ChArUco 11 × 8 × 32 mm na A3 (po druhém tisku na 100 % zkontrolováno uživatelem; první tisk byl ~96 %), přilepená páskou na víko krabice 20 cm vysoké, krabice položená přímo na bloku.
 - Data (`captures/`):
