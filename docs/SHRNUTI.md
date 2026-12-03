@@ -55,6 +55,11 @@ Stav k 2026-12-02. Podrobnosti a data ke každému bodu jsou v [LOG.md](LOG.md),
 - Dvě kamery proti sobě na zmenšené maketě rámu, fit 3D skenu objektu, výstup střed díry pro šroub (~5 mm), čas na měření ~30 s. Podrobně PLAN.md 2a.
 - Opakovatelnost jedné kamery (0,19 mm, 0,08°) je hluboko pod 5 mm; rozhoduje přesnost a spojení dvou kamer.
 
+## Maketa se dvěma kamerami (2026-12-03, zpracování rozpracováno)
+- Kříž i rovina naměřeny postupně jedním kabelem. Expozice 12 ms a záběr v pořádku, ~850–900 teček na bloku z každé kamery.
+- ChArUco značky jsou na ~1 m nečitelné (buňka 1,5–2 px); použitelné jsou jen rohy šachovnice. Rozměr desky ze sterea jedné kamery sedí na 0,5 % (kříž p1).
+- Kamery na stativech se při přepojování kabelu pohybují (B o 3,5–7 px). Pro další měření nutné pevné uchycení a dva kabely.
+
 ## Důsledky pro linku (pro fázi 6)
 - Okolní světlo: v laboratoři ubírá kontrast vzoru ~2×. V hale má být podle uživatele spíš méně světla, tedy laboratoř je spíš horší případ. Ověřit na místě; kdyby bylo světla víc, pomůže silný projektor, krátká expozice, úzkopásmový filtr.
 - Uspořádání kamer musí zajistit pohled na víc ploch pražce, ne jen na horní plochu. Šikmý pohled na tři strany s jednou kamerou dal polohu s opakovatelností ~0,4 mm a ~0,2° (1σ).

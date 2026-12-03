@@ -17,6 +17,26 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-03 – Maketa: dvě kamery „do kříže“ a „v rovině“, postupně jedním kabelem
+- Sestava: blok leží na velké ploše na podlaze (pod konci papíry), kamery A = 341522302751, B = 342622302764 na stativech proti sobě, ~850 mm nad podlahou (měřeno nepřesně, ± několik mm), sklon od svislé A ~40°, B ~46° (z normály podlahy). Jen jeden kabel USB 3.2: kamery snímané postupně, kabel se přepojoval. 12 ms, 360 mW, gain 16, Y8 1280 × 800. ChArUco 11 × 8 × 32 mm na A3 (po druhém tisku na 100 % zkontrolováno uživatelem; první tisk byl ~96 %), přilepená páskou na víko krabice 20 cm vysoké, krabice položená přímo na bloku.
+- Data (`captures/`):
+
+  | uspořádání | blok začátek | deska (emitor vyp, 1 snímek) | blok konec |
+  |---|---|---|---|
+  | kříž | `20261203_104039_maketa_A`, `..._104133_maketa_B` | `..._105435_charuco_p1_B`, `..._110146_charuco_p1_A`, `..._110720_charuco_p2_A`, `..._110923_charuco_p2_B` (p3 nepořízena) | `..._111121_maketa2_B`, `..._111216_maketa2_A` |
+  | rovina (v ose) | `..._114145_rovina_blok_A`, `..._115444_rovina_blok_B` | `..._115530_rovina_charuco_p1_B`, `..._115635_p1_A`, `..._115717_p2_A`, `..._115804_p2_B`, `..._115857_p3_B`, `..._115929_p3_A` | `..._120011_rovina_blok2_A`, `..._120045_rovina_blok2_B` |
+
+  Bloky po 10 párech, deska po 1 páru (40 ms u kříže, 30 ms u roviny, `--fps 15`).
+- Kontrola dat (kříž, `dots3d` pár 0): bez saturace, jas 37–43, ~3900 spárovaných teček na snímek, na bloku ~900 (A) / ~830 (B). Podlaha 856 / 847 mm od kamery (rovina RMS 2,4 mm), horní plocha bloku ~750 mm. Pixel na bloku ~1,4 mm (bližší lince než plánek makety s 435 mm). Každá kamera vidí čelo, bok a horní plochu.
+- **ChArUco značky nejdou přečíst**: na 0,9–1,1 m má buňka kódu 1,5–2 px (potřeba ≥ 4–5 px), ani se zvětšením a laděním `DetectorParameters` (nanejvýš 3 značky ze 44). Rohy šachovnice ale ano: uzavření (morfologie, elipsa 7 px) smaže značky, adaptivní práh (51, −5), `findChessboardCornersSB`/`findChessboardCorners` 10 × 7, zpřesnění `cornerSubPix` na původním obraze. Pořadí rohů se sjednocuje podle barvy rohového pole (deska 11 × 8 má černá pole jen v horních rozích tisku) a směru osy z desky od kamery. Nový skript `tools/experimental/calib_pair.py`.
+- Kříž, poloha 1 (A + B): A 70 rohů, reprojekce RMS 0,70 px, deska 0,93 m; B 70 rohů, 0,62 px, 1,11 m. **Rozměr desky ze sterea každé kamery** (nezávisle na kalibraci mezi nimi): úhlopříčka 347,8 / 348,2 mm (má být 346,1, +0,5 %), rozteč rohů 32,5 mm. Poloha B v A: vzdálenost kamer 1471 mm, t = (62, −1124, 947) mm. Reprojekce 0,6–0,7 px je vyšší než čekaná (< 0,3 px): možné prohnutí víka krabice pod deskou, nebo nepřesnost rohů po filtrování.
+- **Detekce desky zatím jen v části snímků**: kříž p2_A nenalezena; rovina nalezena jen p2_A a p3_A (A: reprojekce 0,75 a 0,47 px, úhlopříčka ze sterea 359,8 a 358,9 mm, tj. +4 %: podezřelé, ověřit), u B ani jedna, p1_A ne. Snímky jsou v pořádku (deska celá vidět, bez saturace), chyba je v detekci.
+- **Kamera B se pohnula** (ne A, jak se uživatel obával). Fázová korelace horní části snímků s vypnutým emitorem (stěny, krabice, stojany; šum ~0,5 px): kříž B p1 → p2 posun **7,1 px**, A p1 → p2 0,5 px; rovina B p1 → p2 **3,5 px**, B p2 → p3 0,4 px, A p1 → p2 → p3 0,6 / 0,5 px. Pohyb při přepojení kabelu na B mezi polohou 1 a 2. Platné dvojice: rovina p2 a p3 + `rovina_blok2_*`; kříž p2 + `maketa2_*` (p1 jen pro starou polohu B). Porovnání bloků začátek/konec se zapnutým emitorem nic neřekne (vzor projektoru je vůči kameře pevný).
+- Hodnocení: data použitelná, ale kamery nejsou pevně uchycené a přepojování s nimi hýbe. Uživatel: zatím pracovat s tím, co je; celé se zopakuje s pevně uchycenými kamerami a lepším kabelovým vybavením.
+- Další krok: viz HANDOFF.md oddíl 4.
+
+---
+
 ## 2026-12-02 – Příprava na dvě kamery (bez měření)
 - Maketa rámu: měřítko 0,30 (775 / 2600 mm), kamery ~440 mm nad objektem, úhly jako na rámu ([MAKETA.md](MAKETA.md)).
 - `tools/capture_2cam.py`: dvě D457 najednou, stavy emitorů AB / A / B / 0, série nebo střídání po snímcích, náhled. Na serveru bez kamer ověřen jen start a chybová hláška; ověří se u sestavy.
