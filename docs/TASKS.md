@@ -58,6 +58,7 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 
 ### Další fáze: dvě kamery proti sobě (schváleno 2026-12-02, PLAN.md 2a)
 - [x] Zmenšená maketa rámu: měřítko 0,30, rozměry v [MAKETA.md](MAKETA.md). Staví uživatel; doplnit vodorovnou polohu kamer na rámu (X)
+- [ ] Kamery proti sobě postupně (jen 1 kabel USB 3.2): blok z A a z B, ChArUco 5 poloh, návod MAKETA.md oddíl 4
 - [ ] Test rušení projektorů: obě svítí / jen A / jen B / střídání po snímcích, stejná scéna, 10 párů od každé varianty. Očekávání: při současném svícení víc teček a možná víc chybných spárování; měřítko = počet teček na objektu, podíl skokanů (`fit_jitter3d.py`), opakovatelnost fitu.
 - [x] Snímací skript `tools/capture_2cam.py` (stavy emitorů AB/A/B/0, série nebo střídání, náhled). Bez kamer na serveru neověřen, ověří se u sestavy
 - [x] Tiskový soubor ChArUco: `tools/make_charuco.py` → `vystupy/kalibrace/charuco_11x8_32mm_A3.pdf` (detekce na vygenerovaném obrázku ověřena)

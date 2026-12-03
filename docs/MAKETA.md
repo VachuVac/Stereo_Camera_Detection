@@ -63,3 +63,33 @@ Vzor kteréhokoli projektoru je pro stereo obou kamer jen textura. Kamera počí
 6. Složky `captures\<datum_čas>_ruseni`, `_stridani`, `_charuco` zkopírovat na server do `F:\beton_snimani\captures\`.
 
 Složky se dvěma kamerami zpracování čte, kameru volí `--serial` (bez něj kamera A). Kalibrační skript pro ChArUco a spojení mračen do jednoho fitu se napíšou, až budou data.
+
+## 4. Jen jeden kabel USB 3.2: kamery postupně (2026-12-03)
+
+Kamery stojí proti sobě a snímají se jedna po druhé, kabel se přepojuje. Dokud se nic nepohne (kamery, objekt, deska), je to pro statickou scénu totéž jako snímat současně. **Postupně jde všechno kromě testu rušení projektorů**: druhá kamera bez připojení nesvítí, takže každý snímek je stav „svítí jen ta, která snímá“.
+
+Kamera A = 341522302751, kamera B = 342622302764 (podle toho, kterou postavíš na kterou stranu, v poznámce uvést). Snímá se starším ověřeným `tools/capture_ir.py` (jedna kamera).
+
+Zásady:
+- Při přepojování kameru přidržet, aby se kabelem nepohnula. Kabel vést tak, aby za kameru netahal.
+- Mezi snímky kamer A a B na scéně nic neměnit.
+
+### Postup
+1. Sestavit podle plánku (`vystupy/maketa/plan_makety.png`): kamery ~440 mm nad horní plochou, ~±450 mm od středu bloku, sklon ~25° k bloku. Blok leží na velké ploše, nenakloněný.
+2. **Namířit:** připojit A, `python tools/capture_ir.py --serial 341522302751 --preview --exposure 12000`. Celý blok v záběru, tečky na bloku zřetelné, bez saturace (červené pixely). Totéž pro B (`--serial 342622302764`).
+3. **Blok z obou stran** (kabel na A):
+   `python tools/capture_ir.py --serial 341522302751 --test maketa_A --emitter on --exposure 12000 -n 10 --note "maketa, kamera A strana ..., vyska ... mm"`
+   Přepojit na B:
+   `python tools/capture_ir.py --serial 342622302764 --test maketa_B --emitter on --exposure 12000 -n 10 --note "..."`
+4. **ChArUco** (blok pryč, deska naplocho uprostřed, kamera B je zrovna připojená). Emitor vypnutý, expozici nastavit v náhledu tak, aby byla deska v pokojovém světle dobře vidět (klávesy `+` / `-`, `e` emitor):
+   - poloha 1: `python tools/capture_ir.py --serial 342622302764 --preview --emitter off --exposure 20000 --test charuco_p1_B`, uložit `s`, `q`. Přepojit na A, totéž se `--serial 341522302751 --test charuco_p1_A`.
+   - poloha 2: desku posunout a natočit, **začít kamerou, která je zrovna připojená** (A), pak B. Tak stačí jedno přepojení na polohu.
+   - Celkem 5 poloh (uprostřed, posunutá k A, posunutá k B, natočená o ~45°, podložená z jedné strany o ~3 cm). Vždy ji musí vidět obě kamery celou.
+5. Složky `captures\*_maketa_A`, `*_maketa_B`, `*_charuco_p*` zkopírovat na server do `F:\beton_snimani\captures\`.
+
+### Co se z toho spočítá a očekávání
+- Fit bloku zvlášť z A a z B, každá vidí své čelo, horní plochu a boky: ≥ 93 % bodů do 5 mm, RMS pod 1 mm (blok je blíž než minule, 0,5 m proti 0,7–1,1 m), opakovatelnost středu ~0,1–0,2 mm.
+- Vzájemná poloha kamer dvakrát nezávisle: z desky ChArUco a z polohy bloku viděné oběma kamerami. Shoda do ~1–2 mm a ~0,2° = kalibrace sedí.
+- Spojená mračna A + B do jednoho fitu: celý blok pokrytý body, střed díry z obou stran.
+
+Test rušení projektorů počká na druhý kabel USB 3 (USB-C, jako ten stávající). Pro samotné rušení by stačil i USB 2 kabel: druhá kamera by na něm jen svítila, případně snímala s `--fps 6`.
