@@ -62,6 +62,7 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 - [ ] Test rušení projektorů: obě svítí / jen A / jen B / střídání po snímcích, stejná scéna, 10 párů od každé varianty. Očekávání: při současném svícení víc teček a možná víc chybných spárování; měřítko = počet teček na objektu, podíl skokanů (`fit_jitter3d.py`), opakovatelnost fitu.
 - [x] Snímací skript `tools/capture_2cam.py` (stavy emitorů AB/A/B/0, série nebo střídání, náhled). Bez kamer na serveru neověřen, ověří se u sestavy
 - [x] Tiskový soubor ChArUco: `tools/make_charuco.py` → `vystupy/kalibrace/charuco_11x8_32mm_A3.pdf` (detekce na vygenerovaném obrázku ověřena)
+- [x] ChArUco vytištěno na A3 a zkontrolováno (2026-12-03): první tisk se zmenšil na ~96 % (přizpůsobení stránce), nový tisk na 100 % sedí
 - [ ] Kalibrační skript ChArUco (poloha kamery B vůči A), až budou snímky
 - [ ] Fit jednoho modelu na spojená mračna obou kamer.
 - [ ] 3D sken testovacího objektu (uživatel) → model pro fit; porovnat se STL z návrhu.
