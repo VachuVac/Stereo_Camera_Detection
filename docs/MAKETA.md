@@ -15,6 +15,8 @@ Stav 2026-12-02. Směr a rozhodnutí v [PLAN.md](PLAN.md) (oddíl 2a), úkoly v 
 | vodorovná vzdálenost kamery od středu objektu | X (odměřit v modelu rámu) | 0,30 · X |
 | natočení kamer, úhel mezi nimi | – | **stejné jako na rámu** |
 
+**Plánek:** `F:eton_snimaniystupy\maketa\plan_makety.png` (a `.pdf`): půdorys, bokorys, kóty, zorná pole. Vytváří ho `tools/experimental/maketa_plan.py`. Vodorovná poloha kamer na rámu je předpoklad (1500 mm od středu pražce → 447 mm na maketě, sklon 25°). Po odměření skutečné hodnoty: `python tools/experimental/maketa_plan.py --x-ram <mm>`.
+
 Uspořádání: dvě kamery **proti sobě**, každá na jedné straně objektu, skloněná k objektu. Každá vidí horní plochu a svou stranu (bok nebo čelo). Na desku ChArUco položenou naplocho uprostřed musí vidět obě: z ní se spočítá jejich vzájemná poloha.
 
 Na co dát pozor:
