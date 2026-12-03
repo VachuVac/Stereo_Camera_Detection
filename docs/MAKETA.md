@@ -12,12 +12,18 @@ Stav 2026-12-02. Směr a rozhodnutí v [PLAN.md](PLAN.md) (oddíl 2a), úkoly v 
 | výška kamer nad horní plochou objektu | 1460 mm (`media/ram.png`) | **~440 mm** |
 | díry pro šroub od středu objektu | ±671 a ±840 mm | ±200 a ±250 mm (odpovídající místa na objektu) |
 | zorné pole napříč | ~3000 mm | ~900 mm |
-| vodorovná vzdálenost kamery od středu objektu | X (odměřit v modelu rámu) | 0,30 · X |
+| kamera od středu objektu podél délky | X (odměřit na rámu) | 0,30 · X, plánek: 447 mm |
+| boční posun kamery (A na jednu stranu, B na druhou) | Y (odměřit na rámu) | 0,30 · Y, plánek: 200 mm |
 | natočení kamer, úhel mezi nimi | – | **stejné jako na rámu** |
 
-**Plánek:** `vystupy/maketa/plan_makety.png` (a `.pdf`): půdorys, bokorys, kóty, zorná pole. Vytváří ho `tools/experimental/maketa_plan.py`. Vodorovná poloha kamer na rámu je předpoklad (1500 mm od středu pražce → 447 mm na maketě, sklon 25°). Po odměření skutečné hodnoty: `python tools/experimental/maketa_plan.py --x-ram <mm>`.
+**Plánek:** `vystupy/maketa/plan_makety.png` (a `.pdf`): půdorys, bokorys, kóty, zorná pole. Vytváří ho `tools/experimental/maketa_plan.py`. Polohy kamer na rámu jsou předpoklad (1500 mm podél délky, 670 mm bočně → maketa 447 a 200 mm, sklon 33° od svislé, natočení 44° k ose objektu). Po odměření: `python tools/experimental/maketa_plan.py --x-ram <mm> --y-ram <mm>`. Varianta s kamerami v ose objektu pro srovnání: `plan_makety_v_ose.png`.
 
-Uspořádání: dvě kamery **proti sobě**, každá na jedné straně objektu, skloněná k objektu. Každá vidí horní plochu a svou stranu (bok nebo čelo). Na desku ChArUco položenou naplocho uprostřed musí vidět obě: z ní se spočítá jejich vzájemná poloha.
+Uspořádání (2026-12-03, návrh uživatele): dvě kamery **proti sobě „do kříže“**. Kamera A je za jedním čelem a posunutá k jednomu boku, kamera B za druhým čelem a posunutá k druhému boku. Každá vidí jeden roh objektu: své čelo, jeden bok a horní plochu, tedy tři strany jako v úspěšném testu 2026-12-02. Obě dohromady pokryjí obě čela, oba boky i horní plochu. Proti kamerám v ose objektu (ty vidí boky jen šikmo):
+- boky ve výhledu určí polohu napříč a natočení kolem svislé osy plochami, ne jen hranami horní plochy,
+- kamery si nemíří přímo do objektivu (projektor druhé kamery by mohl oslnit),
+- na lince leží pražce na sraz, boky jsou zakryté sousedy zčásti (nahoře mezera ~115–150 mm); ověřit simulací, kolik boku tam bude vidět.
+
+Na desku ChArUco položenou naplocho uprostřed musí vidět obě kamery: z ní se spočítá jejich vzájemná poloha.
 
 Na co dát pozor:
 - **Kamery jsou blíž, takže měří přesněji než na lince.** Na 0,44 m připadá na pixel ~0,7 mm, na lince 1–3 mm. Chyba hloubky roste se čtvercem vzdálenosti, stejná kamera by na 1,46 m měla šum hloubky ~11× větší. Maketa proto ověřuje postup: co je vidět, rušení projektorů, spojení dvou kamer, fit, střed díry. Čísla přesnosti se na linku přepočtou (simulace, fáze 3a).
@@ -75,7 +81,7 @@ Zásady:
 - Mezi snímky kamer A a B na scéně nic neměnit.
 
 ### Postup
-1. Sestavit podle plánku (`vystupy/maketa/plan_makety.png`): kamery ~440 mm nad horní plochou, ~±450 mm od středu bloku, sklon ~25° k bloku. Blok leží na velké ploše, nenakloněný.
+1. Sestavit podle plánku (`vystupy/maketa/plan_makety.png`): kamery ~440 mm nad horní plochou, ~450 mm za středem bloku podél délky a ~200 mm bočně (A k jednomu boku, B k druhému), sklon ~33° od svislé, natočené k bližšímu konci bloku. Každá musí vidět své čelo, svůj bok a horní plochu. Blok leží na velké ploše, nenakloněný.
 2. **Namířit:** připojit A, `python tools/capture_ir.py --serial 341522302751 --preview --exposure 12000`. Celý blok v záběru, tečky na bloku zřetelné, bez saturace (červené pixely). Totéž pro B (`--serial 342622302764`).
 3. **Blok z obou stran** (kabel na A):
    `python tools/capture_ir.py --serial 341522302751 --test maketa_A --emitter on --exposure 12000 -n 10 --note "maketa, kamera A strana ..., vyska ... mm"`
