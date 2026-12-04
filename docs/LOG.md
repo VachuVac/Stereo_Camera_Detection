@@ -29,6 +29,7 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
   - **natočení zůstává: kříž 1,40°, rovina 1,35°** (rozptyl párů kříž 0,14°, rovina 0,71°). Spojený fit s kalibrací z desky se nezlepšil: kříž 77–80 %, rovina 75–79 % bodů do 5 mm;
   - opakovatelnost kříž: A 0,17 mm / 0,09°, B 0,23 mm / 0,14° (1σ); rovina A 1,8 mm / 0,54°;
   - kalibrace z desky jen z levého IR (`_mono`) se od stereo verze liší o 0,17–0,18° a 2 mm, od bloku o 1,22–1,29°. **Způsob výpočtu polohy desky natočení nevysvětlí.**
+  - obrázky (`tools/experimental/fit_2cam_view.py`): `vystupy/20261203_111216_maketa2_A/fit_2cam_view_000_735.png` a `_005_735.png`, totéž v `vystupy/20261203_120011_rovina_blok2_A/`. Vlastní fit každé kamery sedí na hrany odlitku v obraze; fit druhé kamery převedený kalibrací z desky je u kříže posunutý o několik px, u roviny je napříč viditelně mimo (~15 mm).
 - Hodnocení: délka odlitku vysvětlila posun podél bloku. **Zbylé natočení ~1,4° je v obou uspořádáních stejné**, takže jde spíš o soustavnou chybu než o náhodu. Kandidáti: tvar průřezu modelu proti odlitku (úkosy, zaoblení – fit z šikmého pohledu na tvar průřezu reaguje natočením), měřítko hloubky kamer (~0,5 %), deska není rovná (víko krabice).
 - Další krok: přesný model od uživatele → přepočet fitů a `fit_2cam.py`. Při dalším měření (pevné kamery, dva kabely) ověřit hloubku kamer na známé délce (deska v několika vzdálenostech) a změřit vzdálenost kamer.
 
