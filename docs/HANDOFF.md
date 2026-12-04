@@ -30,7 +30,7 @@ Hotovo (detail v SHRNUTI.md a LOG.md):
 
 **Stav 2026-12-03 večer:** maketa zpracována (LOG.md 2026-12-03 „zpracování“). Deska nalezena ve všech snímcích (`calib_pair.py`: černá pole + přímky mřížky, poloha desky z L + P). Kalibrace z desky je vnitřně konzistentní, fity bloku z jedné kamery taky, ale **navzájem se liší o ~35 mm (v místě bloku) a ~1,2°**, hlavně podél délky bloku. Vyloučeno: pohyb kamer při přepojení (kříž A 3 px ≈ 5 mm, jinak ~0), posun disparity. Částečně vysvětluje kratší odlitek (~740 mm místo 775 → rozdíl 7–18 mm). Otevřené nesrovnalosti: měřítko desky ze sterea 1,007–1,009, rozdíl y L/P ~±0,18 px.
 
-1. **Změřeno 2026-12-04 (LOG):** odlitek ~735 mm (model 775 mm), šachovnice 353 mm na 11 polí (tisk v pořádku, `--square-mm 32` platí), vzdálenost kamer změřit nelze – sestava je rozebraná. **Čeká na přesný model od uživatele.**
+1. **Změřeno 2026-12-04 (LOG):** odlitek ~735 mm (model 775 mm), šachovnice 353 mm na 11 polí (tisk v pořádku, `--square-mm 32` platí), vzdálenost kamer změřit nelze – sestava je rozebraná. S modelem zkráceným na 735 mm (`test_object/test_object_model_735.stl`, fity `_735`) zbývá v místě bloku 9–22 mm a **natočení 1,35–1,40° v obou uspořádáních**, spojený fit ~77 %. **Čeká na přesný model od uživatele** (i průřez).
 2. S přesným modelem přepočítat fity (`fit_stl.py`, parametry níže) a `calib_pair.py` a `fit_2cam.py`, zkontrolovat, jestli zbude rozdíl v natočení ~1°. Pokud zbude: ověřit intrinsiky (fx) a hloubku na známém objektu (deska v různých vzdálenostech, změřené délky).
 3. Fit: ošetřit ujetí podél délky (rovina A pár 5, rovina B pár 4 se 71 body), kontrola počtu bodů.
 4. Spojený fit (`fit_2cam.py`) a srovnání kříž vs. rovina vyhodnotit až po bodu 2; 3D pohled.

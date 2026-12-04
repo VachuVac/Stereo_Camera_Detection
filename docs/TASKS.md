@@ -61,7 +61,9 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 - [x] Kamery proti sobě postupně (jen 1 kabel USB 3.2): kříž a rovina naměřeny 2026-12-03 (LOG.md); kamera B se při přepojení pohnula
 - [x] Zpracování makety 2026-12-03: deska ve všech snímcích, kalibrace z desky (±1,2 mm, ±0,06°), fity 40 párů, kalibrace z bloku, spojený fit (LOG.md)
 - [x] Změřeno 2026-12-04: odlitek ~735 mm (model 775), šachovnice 353 mm (tisk v pořádku), vzdálenost kamer nelze (sestava rozebraná) (LOG.md)
-- [ ] **Přesný model odlitku (uživatel)** → přepočítat fity a `fit_2cam.py`; zkontrolovat zbylé natočení ~1,1° a měřítko ~0,5 %
+- [x] Přepočet s modelem 735 mm (2026-12-04): rozdíl v místě bloku 9–22 mm (dřív 35–38), podél délky jen 3–6 mm; natočení 1,35–1,40° zůstává v obou uspořádáních, spojený fit pořád ~77 % (LOG.md)
+- [ ] **Přesný model odlitku (uživatel)**, včetně průřezu (úkosy, zaoblení) → přepočítat fity a `fit_2cam.py`; zkontrolovat zbylé natočení ~1,4° a měřítko ~0,5 %
+- [ ] Fit: rovina A pár 3 s modelem 735 mm selhal (žádný bod do 5 mm)
 - [ ] Při dalším měření: hloubka kamer na známé délce (deska v několika vzdálenostech), změřit vzdálenost kamer
 - [ ] Spojený fit a srovnání kříž vs. rovina vyhodnotit až po vyřešení nesrovnalosti
 - [ ] Fit: zabránit ujetí podél délky (rovina A pár 5, rovina B pár 4) a kontrolovat počet bodů

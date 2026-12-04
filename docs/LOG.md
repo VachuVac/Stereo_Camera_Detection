@@ -23,6 +23,13 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 - **Šachovnice 11 polí: 353 mm** (má být 352,0 mm, +0,3 %, v rozlišení metru ~1 mm). Tisk je v pořádku, `--square-mm 32` platí. Měřítko desky ze sterea 1,007–1,009 tím vysvětlené není: zbývá ~0,5 % na straně kamer (hloubka delší), nejisté.
 - **Vzdálenost kamer už změřit nelze** (sestava rozebraná).
 - Hodnocení: hlavní část rozdílu (~35 mm podél bloku) způsobil kratší odlitek. Zbylé natočení ~1,1° a měřítko ~0,5 % zůstávají nevysvětlené; bez sestavy je nelze dál ověřit.
+- **Přepočet s modelem zkráceným na 735 mm** (`test_object/test_object_model_735.stl`: střední rovná část zkrácená o 40,1 mm, průřez je na y 300–465 mm stejný; fity `results/fit_<i>_735.json`, spojení `captures/20261203_111216_maketa2_A/results/fit_2cam_735.json` a `captures/20261203_120011_rovina_blok2_A/results/fit_2cam_735.json`):
+  - fity jednotlivých kamer 92–98 % do 5 mm, RMS 1,5–1,8 mm (jako s 775 mm). Rovina B pár 4 teď v pořádku (146 bodů). **Rovina A pár 3 selhal** (ICP skončil bez bodu do 5 mm), pro rovinu tedy páry 0–2, 4–9;
+  - rozdíl kalibrace z bloku proti desce v místě bloku: **kříž 35 → 9–11 mm, rovina 38 → 11–22 mm**. Podél délky zbývá jen 3–6 mm, zbytek je napříč (kříž ~6 mm, rovina ~15 mm) a sklon (konce svisle ±3–8 mm);
+  - **natočení zůstává: kříž 1,40°, rovina 1,35°** (rozptyl párů kříž 0,14°, rovina 0,71°). Spojený fit s kalibrací z desky se nezlepšil: kříž 77–80 %, rovina 75–79 % bodů do 5 mm;
+  - opakovatelnost kříž: A 0,17 mm / 0,09°, B 0,23 mm / 0,14° (1σ); rovina A 1,8 mm / 0,54°;
+  - kalibrace z desky jen z levého IR (`_mono`) se od stereo verze liší o 0,17–0,18° a 2 mm, od bloku o 1,22–1,29°. **Způsob výpočtu polohy desky natočení nevysvětlí.**
+- Hodnocení: délka odlitku vysvětlila posun podél bloku. **Zbylé natočení ~1,4° je v obou uspořádáních stejné**, takže jde spíš o soustavnou chybu než o náhodu. Kandidáti: tvar průřezu modelu proti odlitku (úkosy, zaoblení – fit z šikmého pohledu na tvar průřezu reaguje natočením), měřítko hloubky kamer (~0,5 %), deska není rovná (víko krabice).
 - Další krok: přesný model od uživatele → přepočet fitů a `fit_2cam.py`. Při dalším měření (pevné kamery, dva kabely) ověřit hloubku kamer na známé délce (deska v několika vzdálenostech) a změřit vzdálenost kamer.
 
 ---
