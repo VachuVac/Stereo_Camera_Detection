@@ -17,6 +17,16 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-04 – Maketa: změřené rozměry (odlitek, tisk)
+- Data: měření uživatele metrem; porovnání s výsledky v `captures/20261203_111216_maketa2_A/results/fit_2cam.json` a `captures/20261203_120011_rovina_blok2_A/results/fit_2cam.json`.
+- **Délka odlitku ~735 mm** (uživatel, „73,5 cca“), model má 775 mm → odlitek je o ~40 mm kratší. Souhlasí s odhadem z mračen obou kamer (~740 mm). Uživatel připraví přesnější model. Test se zkráceným modelem 740 mm (záznam 2026-12-03) dal rozdíl blok vs. deska 7–18 mm a **natočení ~1,1–1,2° zůstalo** – pro 735 mm se čeká podobně.
+- **Šachovnice 11 polí: 353 mm** (má být 352,0 mm, +0,3 %, v rozlišení metru ~1 mm). Tisk je v pořádku, `--square-mm 32` platí. Měřítko desky ze sterea 1,007–1,009 tím vysvětlené není: zbývá ~0,5 % na straně kamer (hloubka delší), nejisté.
+- **Vzdálenost kamer už změřit nelze** (sestava rozebraná).
+- Hodnocení: hlavní část rozdílu (~35 mm podél bloku) způsobil kratší odlitek. Zbylé natočení ~1,1° a měřítko ~0,5 % zůstávají nevysvětlené; bez sestavy je nelze dál ověřit.
+- Další krok: přesný model od uživatele → přepočet fitů a `fit_2cam.py`. Při dalším měření (pevné kamery, dva kabely) ověřit hloubku kamer na známé délce (deska v několika vzdálenostech) a změřit vzdálenost kamer.
+
+---
+
 ## 2026-12-03 – Maketa: zpracování – kalibrace A–B z desky a z bloku, fity, spojený fit
 - Data: viz záznam níže (stejný den). Čísla: kalibrace z desky `captures/20261203_115717_rovina_charuco_p2_A/results/calib_pair_rovina.json` (+ `_mono`), `captures/20261203_110720_charuco_p2_A/results/calib_pair_kriz.json` (+ `_mono`), staré polohy B `..._115635_rovina_charuco_p1_A/results/calib_pair_rovina_p1.json`, `..._110146_charuco_p1_A/results/calib_pair_kriz_p1.json`; fity `results/fit_000..009.json` ve složkách `maketa2_A/B`, `rovina_blok2_A/B`; spojení `captures/20261203_111216_maketa2_A/results/fit_2cam.json` a `captures/20261203_120011_rovina_blok2_A/results/fit_2cam.json` (rovina bez páru 4); obrázky hran `vystupy/<složka>/detail/fit_<i>_hrany.png`.
 - **Detekce desky ve všech snímcích** (`calib_pair.py` přepsán): černá pole jako samostatné čtyřúhelníky po adaptivním prahu (značky leží v bílých polích, s černými nesplývají), vnitřní roh = místo dotyku rohů dvou černých polí (limit 0,6 strany pole), seřazení homografií z obrysu. Deska nalezena ve všech 10 snímcích, L i P (dřív 4 z 10 L). Úhlopříčka +4 % u roviny p2/p3 nebyla posunutá pole, ale šum disparity (0,3 px ≈ 5 mm v Z na 1 m).

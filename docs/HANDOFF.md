@@ -30,8 +30,8 @@ Hotovo (detail v SHRNUTI.md a LOG.md):
 
 **Stav 2026-12-03 večer:** maketa zpracována (LOG.md 2026-12-03 „zpracování“). Deska nalezena ve všech snímcích (`calib_pair.py`: černá pole + přímky mřížky, poloha desky z L + P). Kalibrace z desky je vnitřně konzistentní, fity bloku z jedné kamery taky, ale **navzájem se liší o ~35 mm (v místě bloku) a ~1,2°**, hlavně podél délky bloku. Vyloučeno: pohyb kamer při přepojení (kříž A 3 px ≈ 5 mm, jinak ~0), posun disparity. Částečně vysvětluje kratší odlitek (~740 mm místo 775 → rozdíl 7–18 mm). Otevřené nesrovnalosti: měřítko desky ze sterea 1,007–1,009, rozdíl y L/P ~±0,18 px.
 
-1. **Čeká na uživatele – změřit:** (a) délku odlitku po horní hraně na obou bocích a po spodní hraně, (b) šachovnici na tisku: od vnější hrany prvního po vnější hranu posledního pole na delší straně (má být 352,0 mm) a na kratší (256,0 mm), (c) pokud sestava ještě stojí, vzdálenost středů předních skel kamer (z desky 1465 mm u roviny, z bloku ~1517 mm).
-2. Podle výsledku: opravit model (délka) nebo rozměr desky (`--square-mm`), přepočítat `calib_pair.py` a `fit_2cam.py`, zkontrolovat, jestli zbude rozdíl v natočení ~1°. Pokud zbude: ověřit intrinsiky (fx) a hloubku na známém objektu (deska v různých vzdálenostech, změřené délky).
+1. **Změřeno 2026-12-04 (LOG):** odlitek ~735 mm (model 775 mm), šachovnice 353 mm na 11 polí (tisk v pořádku, `--square-mm 32` platí), vzdálenost kamer změřit nelze – sestava je rozebraná. **Čeká na přesný model od uživatele.**
+2. S přesným modelem přepočítat fity (`fit_stl.py`, parametry níže) a `calib_pair.py` a `fit_2cam.py`, zkontrolovat, jestli zbude rozdíl v natočení ~1°. Pokud zbude: ověřit intrinsiky (fx) a hloubku na známém objektu (deska v různých vzdálenostech, změřené délky).
 3. Fit: ošetřit ujetí podél délky (rovina A pár 5, rovina B pár 4 se 71 body), kontrola počtu bodů.
 4. Spojený fit (`fit_2cam.py`) a srovnání kříž vs. rovina vyhodnotit až po bodu 2; 3D pohled.
 5. Zapsat do LOG.md, SHRNUTI.md, FIT.md/MAKETA.md; commit (push dělá uživatel – automatický push agentem byl v tomto sezení zamítnut nastavením oprávnění).
