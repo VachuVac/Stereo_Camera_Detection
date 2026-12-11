@@ -1,6 +1,6 @@
 """Snimani IR paru ze dvou D457 najednou, emitor kazde kamery rizeny zvlast.
 
-Kamery A a B (--serials A,B, vychozi: prvni dve nalezene). Stav emitoru:
+Kamery A a B (--serials A,B, vychozi: pripojene dve serazene podle serioveho cisla, role se tedy neprohodi). Stav emitoru:
   AB = sviti obe, A = jen A, B = jen B, 0 = zadny.
 Vzor kterehokoli projektoru je textura pro stereo obou kamer: kazda kamera pocita hloubku ze svych dvou
 IR snimku, vlastni projektor nepotrebuje. Test ruseni proto porovnava stavy AB, A, B na stejne scene.
@@ -27,6 +27,7 @@ Spusteni:
 import argparse
 import json
 import sys
+import time
 from datetime import datetime
 from types import SimpleNamespace
 
@@ -39,6 +40,8 @@ from common import (IR_FORMATS, IR_OPTIONS, SETTLE_FRAMES, TEMPERATURES, apply_i
 
 STATES = ("AB", "A", "B", "0")
 EXPOSURE_STEP = 2 ** 0.5
+SETTLE_S = 0.8          # nejkratsi cekani po prepnuti emitoru nebo expozice (emitor nabiha se zpozdenim)
+SETTLE_TIMEOUT_S = 4.0  # dyl se na zmenu v obraze neceka, snimek se oznaci ustaleno = false
 WINDOW = "IR levy: kamera A | kamera B"
 WHITE, BLACK, RED = (255, 255, 255), (0, 0, 0), (0, 0, 255)
 
@@ -52,7 +55,7 @@ def state_list(text):
 
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--serials", help="seriova cisla kamer A,B; vychozi: prvni dve nalezene")
+    p.add_argument("--serials", help="seriova cisla kamer A,B; vychozi: serazene podle cisla")
     p.add_argument("--test", default="2cam", help="nazev mereni do jmena slozky, vychozi: %(default)s")
     p.add_argument("--preview", action="store_true", help="zivy nahled obou kamer, s = ulozit")
     p.add_argument("--emitters", type=state_list, default=["AB", "A", "B"], help="vychozi: AB,A,B")
@@ -65,6 +68,7 @@ def parse_args():
     p.add_argument("--gain", type=int, default=16, help="vychozi: %(default)s (minimum)")
     p.add_argument("--laser-power", type=int, default=360, help="mW, 0-360, vychozi: %(default)s")
     p.add_argument("-n", "--count", type=int, default=10, help="paru na kazdy stav emitoru, vychozi: %(default)s")
+    p.add_argument("--settle", type=float, default=SETTLE_S, help="s po prepnuti emitoru, vychozi: %(default)s")
     p.add_argument("--note", default="", help="poznamka do meta.json (sestava, vzdalenosti)")
     return p.parse_args()
 
@@ -80,9 +84,65 @@ def open_camera(dev, args):
     return SimpleNamespace(dev=dev, serial=serial, sensor=dev.first_depth_sensor(), pipe=pipe, started=started)
 
 
+def open_pair(args):
+    """Obe kamery spustene, poradi A, B. Vyhodi RuntimeError se srozumitelnou zpravou."""
+    if args.serials:
+        devs = [find_device(s) for s in args.serials.split(",")]
+    else:
+        devs = sorted(rs.context().query_devices(), key=lambda d: info(d, rs.camera_info.serial_number))
+    if len(devs) != 2:
+        raise RuntimeError(f"Potreba 2 kamery, nalezeno {len(devs)}.")
+    cams = []
+    for dev in devs:
+        try:
+            cams.append(open_camera(dev, args))
+        except RuntimeError as e:
+            close_pair(cams)
+            raise RuntimeError(f"Kamera {info(dev, rs.camera_info.serial_number)}: IR {args.format.upper()} "
+                               f"{args.width}x{args.height} @ {args.fps} nejde spustit: {e}") from e
+    return cams
+
+
+def close_pair(cams):
+    for cam in cams:
+        cam.pipe.stop()
+
+
 def set_emitters(cams, state, exposure, args):
     for name, cam in zip("AB", cams):
         apply_ir(cam.sensor, exposure, args.gain, "on" if name in state else "off", args.laser_power)
+        cam.emitter = name in state
+
+
+def changed_part(a, b):
+    """Podil pixelu, ktere se mezi dvema snimky zretelne zmenily."""
+    return float((cv2.absdiff(a, b) > 12).mean())
+
+
+def switch_emitters(cams, state, exposure, args):
+    """Prepne emitory a pocka, az je zmena opravdu videt v obraze a obraz je ustaleny. Emitor nabiha a zhasina se
+    zpozdenim, bez toho by prvni snimky patrily k predchozimu stavu. Vraci True, kdyz se to povedlo overit."""
+    def left_images():
+        return [to_view(np.asanyarray(left.get_data())).copy() for left, _ in grab(cams)]
+
+    before = left_images()
+    toggled = [getattr(cam, "emitter", None) not in (None, name in state) for name, cam in zip("AB", cams)]
+    set_emitters(cams, state, exposure, args)
+    start = time.monotonic()
+    last = None
+    while True:
+        now = left_images()
+        elapsed = time.monotonic() - start
+        if elapsed >= args.settle and last is not None:
+            seen = all(changed_part(b, n) > 0.015 for b, n, t in zip(before, now, toggled) if t)
+            steady = all(changed_part(p, n) < 0.01 for p, n in zip(last, now))
+            if seen and steady:
+                return True
+            if elapsed > SETTLE_TIMEOUT_S:
+                why = "zmena emitoru neni v obraze videt" if not seen else "obraz se porad meni (pohyb ve scene?)"
+                print(f"POZOR: emitory {state}: {why}")
+                return False
+        last = now
 
 
 def grab(cams, skip=0):
@@ -109,9 +169,10 @@ class Session:
             "frames": self.frames,
         }
 
-    def save(self, pairs, state):
+    def save(self, pairs, state, **extra):
+        """extra: dalsi udaje ke snimku (napr. step="series")."""
         index = len(self.frames)
-        record = {"index": index, "emitters": state, "cameras": {}}
+        record = {"index": index, "emitters": state, **extra, "cameras": {}}
         for cam, (left, right) in zip(self.cams, pairs):
             rec = {"settings": read_options(cam.sensor, IR_OPTIONS),
                    "temperatures": read_options(cam.sensor, TEMPERATURES)}
@@ -134,6 +195,7 @@ def to_view(image):
 
 
 def preview(cams, session, args):
+    """Zivy nahled, vrati posledni expozici v us."""
     exposure, on = args.exposure, {"A": True, "B": True}
     state = "AB"
     set_emitters(cams, state, exposure, args)
@@ -154,7 +216,7 @@ def preview(cams, session, args):
         cv2.imshow(WINDOW, view)
         key = cv2.waitKey(1) & 0xFF
         if key in (ord("q"), 27) or cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1:
-            return
+            return exposure
         if key == ord("s"):
             record = session.save(pairs, state)
             print(f"Ulozen par {record['index']:03d}: emitory {state}, exp {exposure / 1000:.1f} ms")
@@ -173,46 +235,35 @@ def preview(cams, session, args):
         set_emitters(cams, state, exposure, args)
 
 
+def run_plan(cams, session, plan, args, exposure=None, **extra):
+    """Ulozi par z obou kamer pro kazdy stav emitoru v plan; po zmene stavu ceka na ustaleni."""
+    exposure = exposure or args.exposure
+    current = None
+    for state in plan:
+        if state != current:
+            settled = switch_emitters(cams, state, exposure, args)
+            current = state
+        pairs = grab(cams)
+        record = session.save(pairs, state, ustaleno=settled, **extra)
+        s = [record["cameras"][c.serial]["ir1"]["mean"] for c in cams]
+        print(f"par {record['index']:03d}: emitory {state:2s}, exp {exposure / 1000:.1f} ms, "
+              f"jas L  A {s[0]:.0f}  B {s[1]:.0f}")
+
+
 def series(cams, session, args):
     if args.order == "series":
         plan = [s for s in args.emitters for _ in range(args.count)]
     else:
         plan = [s for _ in range(args.count) for s in args.emitters]
-    current = None
-    for state in plan:
-        if state != current:
-            set_emitters(cams, state, args.exposure, args)
-            pairs = grab(cams, skip=SETTLE_FRAMES)
-            current = state
-        else:
-            pairs = grab(cams)
-        record = session.save(pairs, state)
-        s = [record["cameras"][c.serial]["ir1"]["mean"] for c in cams]
-        print(f"par {record['index']:03d}: emitory {state:2s}, jas L  A {s[0]:.0f}  B {s[1]:.0f}")
+    run_plan(cams, session, plan, args)
 
 
 def main():
     args = parse_args()
     try:
-        if args.serials:
-            devs = [find_device(s) for s in args.serials.split(",")]
-        else:
-            devs = list(rs.context().query_devices())[:2]
-        if len(devs) != 2:
-            raise RuntimeError(f"Potreba 2 kamery, nalezeno {len(devs)}.")
+        cams = open_pair(args)
     except RuntimeError as e:
         print(e, file=sys.stderr)
-        return 1
-    cams = []
-    try:
-        for dev in devs:
-            cams.append(open_camera(dev, args))
-    except RuntimeError as e:
-        serial = info(dev, rs.camera_info.serial_number)
-        print(f"Kamera {serial}: IR {args.format.upper()} {args.width}x{args.height} @ {args.fps} nejde spustit: {e}",
-              file=sys.stderr)
-        for cam in cams:
-            cam.pipe.stop()
         return 1
     print("Kamera A:", cams[0].serial, " kamera B:", cams[1].serial)
 
@@ -227,8 +278,7 @@ def main():
         print(f"Stream se prerusil: {e}", file=sys.stderr)
         return 1
     finally:
-        for cam in cams:
-            cam.pipe.stop()
+        close_pair(cams)
         cv2.destroyAllWindows()
         session.write()
     if not session.frames:

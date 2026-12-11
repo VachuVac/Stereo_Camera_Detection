@@ -15,6 +15,10 @@ SETTLE_FRAMES = 10  # po zmene expozice nebo emitoru se nastaveni projevi az po 
 
 # ChArUco deska pro kalibraci kamer vuci sobe (tools/make_charuco.py ji tiskne, kalibrace ji cte)
 CHARUCO = {"squares": (11, 8), "square_mm": 32.0, "marker_mm": 24.0, "dictionary": "DICT_5X5_100"}
+# Mensi deska na A4 (261 x 174 mm), drzi se bliz ke kameram. Pocet poli musi byt lichy x sudy: cerne pole je
+# pak jen v hornich rozich a poradi rohu je jednoznacne (calib_pair.board_pose).
+CHARUCO_A4 = {"squares": (9, 6), "square_mm": 29.0, "marker_mm": 21.0, "dictionary": "DICT_5X5_100"}
+BOARDS = {"A3": CHARUCO, "A4": CHARUCO_A4}
 
 
 def charuco_board(spec=CHARUCO):

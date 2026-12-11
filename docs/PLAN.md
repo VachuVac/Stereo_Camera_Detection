@@ -238,3 +238,5 @@ Nakonec potvrzovací měření nejlepší kombinace s plným počtem opakování
 | 2026-12-02 | Výstup pro robota: střed díry pro šroub z polohy a natočení objektu, přesnost ~5 mm jako výchozí bod; zbytek dohledá robot. |
 | 2026-12-02 | Testovací objekt se změří 3D skenerem, fituje se změřený model. Cíl: poloha, natočení i skutečný tvar odlitku. |
 | 2026-12-02 | Čas na měření ~30 s: počet snímků a fps nejsou omezení (průměrování, střídání projektorů povoleno). |
+| 2026-12-11 | Pracuje se jen na notebooku (snímání i zpracování), server se dál nepoužívá. |
+| 2026-12-11 | Dvě pevné kamery z různých úhlů, snímané současně; varianty projektorů AB, jen A, jen B. Kalibrace deskou ChArUco A4. |

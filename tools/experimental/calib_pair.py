@@ -33,7 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from capture_meta import camera, load_meta  # noqa: E402
 from common import CHARUCO  # noqa: E402
 
-NX, NY = CHARUCO["squares"][0] - 1, CHARUCO["squares"][1] - 1
+SHAPE = (CHARUCO["squares"][0] - 1, CHARUCO["squares"][1] - 1)  # vnitrnich rohu (NX, NY) desky A3
 
 
 def parse_args():
@@ -47,11 +47,13 @@ def parse_args():
     return p.parse_args()
 
 
-def board_points(sq):
+def board_points(sq, shape=SHAPE):
+    NX, NY = shape
     return np.array([[(i + 1) * sq, (j + 1) * sq, 0] for j in range(NY) for i in range(NX)], np.float64)
 
 
-THRESHOLDS = ((15, 10), (15, 15), (21, 15), (31, 15))
+# okno adaptivniho prahu musi byt vetsi nez pole, jinak je stred cerneho pole dira; velka okna = deska blizko
+THRESHOLDS = ((15, 10), (15, 15), (21, 15), (31, 15), (61, 15), (101, 15), (161, 15))
 
 
 def black_squares(img, win, c):
@@ -60,10 +62,10 @@ def black_squares(img, win, c):
     th = cv2.adaptiveThreshold(img, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, win, c)
     n, lab, st, _ = cv2.connectedComponentsWithStats(th, connectivity=4)
     cand = []
-    for i in range(1, n):
+    w, h, a = st[:, 2], st[:, 3], st[:, 4]
+    size_ok = (a >= 40) & (a <= 20000) & (w <= 200) & (h <= 200) & (a > 0.3 * w * h)
+    for i in np.flatnonzero(size_ok[1:]) + 1:
         x, y, w, h, a = st[i]
-        if a < 40 or a > 3000 or w > 80 or h > 80:
-            continue
         m = (lab[y:y + h, x:x + w] == i).astype(np.uint8)
         cs, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         hull = cv2.convexHull(max(cs, key=cv2.contourArea))
@@ -79,9 +81,28 @@ def black_squares(img, win, c):
     return [q for a, q in cand if 0.5 * med < a < 2.0 * med], float(np.sqrt(med))
 
 
-def grid_from_squares(img, win, c):
+def largest_cluster(pts, reach):
+    """Nejvetsi skupina bodu, kde ma kazdy souseda do reach; zahodi nahodne dvojice ctyruhelniku jinde ve scene."""
+    near = np.linalg.norm(pts[:, None] - pts[None], axis=2) < reach
+    free, best = np.ones(len(pts), bool), np.zeros(len(pts), bool)
+    while free.any():
+        group = np.zeros(len(pts), bool)
+        group[np.argmax(free)] = True
+        while True:
+            grown = near[group].any(0)
+            if grown.sum() == group.sum():
+                break
+            group = grown
+        free &= ~group
+        if group.sum() > best.sum():
+            best = group
+    return pts[best]
+
+
+def grid_from_squares(img, win, c, shape=SHAPE):
     """Vnitrni rohy = mista, kde se dotykaji rohy dvou cernych poli (uhloprickou). Serazeni do mrizky
     NY x NX homografii z obrysu (konvexni obal rohu je ctyruhelnik)."""
+    NX, NY = shape
     sqs, side = black_squares(img, win, c)
     if len(sqs) < 10:
         return None
@@ -96,6 +117,8 @@ def grid_from_squares(img, win, c):
         if i < j and D[i, j] < 0.6 * side and int(np.argmin(D[j])) == i:
             pts.append((P[i] + P[j]) / 2)
     pts = np.array(pts, np.float32)
+    if len(pts) >= NX * NY:
+        pts = largest_cluster(pts, 2.0 * side)
     if len(pts) < NX * NY:
         return None
     hull = cv2.convexHull(pts)
@@ -119,6 +142,7 @@ def refine_lines(img, grid, half=3.0):
     """Rohy jako pruseciky primek mrizky. Na kazde care (vnitrni vodorovne a svisle, v jednotkach poli) se ve
     stredni polovine kazdeho useku mezi rohy hleda hrana jako teziste |gradientu| napric carou v +-half px;
     body se prolozi primkou (robustne, 3 kola)."""
+    NY, NX = grid.shape[:2]
     obj = np.array([[i + 1, j + 1] for j in range(NY) for i in range(NX)], np.float64)
     H, _ = cv2.findHomography(obj, grid.reshape(-1, 2).astype(np.float64))
     f = img.astype(np.float32)
@@ -163,10 +187,10 @@ def refine_lines(img, grid, half=3.0):
     return out
 
 
-def find_corners(img, method="lines"):
+def find_corners(img, method="lines", shape=SHAPE):
     """Rohy sachovnice NY x NX (px) nebo None."""
     for win, c in THRESHOLDS:
-        g = grid_from_squares(img, win, c)
+        g = grid_from_squares(img, win, c, shape)
         if g is not None:
             break
     else:
@@ -175,7 +199,7 @@ def find_corners(img, method="lines"):
         return refine_lines(img, g)
     g = cv2.cornerSubPix(img, g.reshape(-1, 1, 2).astype(np.float32), (4, 4), (-1, -1),
                          (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 50, 0.01))
-    return g.reshape(NY, NX, 2).astype(np.float64)
+    return g.reshape(shape[1], shape[0], 2).astype(np.float64)
 
 
 def orderings(grid):
@@ -187,7 +211,7 @@ def orderings(grid):
 
 def board_pose(img, grid, K, sq):
     """Poloha desky (R, t) z jednoho obrazu s jednoznacnym poradim rohu: (tmavost, reprojekce, R, t, rohy)."""
-    obj = board_points(sq)
+    obj = board_points(sq, (grid.shape[1], grid.shape[0]))
     best = None
     for g in orderings(grid):
         pts = g.reshape(-1, 2).astype(np.float64)

@@ -29,6 +29,7 @@ def parse_args():
     p.add_argument("--calib", type=Path, required=True, help="json z calib_pair.py (pole vysledek)")
     p.add_argument("--index", type=int, default=0, help="par, vychozi: %(default)s")
     p.add_argument("--fit-suffix", default="", help="pripona fit_<i><suffix> z fit_stl.py")
+    p.add_argument("--fit-suffix-b", help="pripona fitu kamery B, kdyz jsou obe kamery v jedne slozce; vychozi: jako A")
     p.add_argument("--model", type=Path, default=F.ROOT / "test_object" / "test_object_model.stl")
     p.add_argument("--name", default="", help="popisek v obrazku (napr. kriz)")
     return p.parse_args()
@@ -48,8 +49,8 @@ def draw_edges(img, edges, R, t, K, col):
         cv2.line(img, tuple(np.round(p).astype(int)), tuple(np.round(q).astype(int)), col, 2, cv2.LINE_AA)
 
 
-def panel(folder, i, edges, R, t, pts, other, title):
-    serial, (fx, cx, cy, _) = F.camera_params(folder)
+def panel(folder, serial, i, edges, R, t, pts, other, title):
+    serial, (fx, cx, cy, _) = F.camera_params(folder, serial)
     K = np.array([[fx, 0, cx], [0, fx, cy], [0, 0, 1]])
     gray = cv2.imread(str(folder / f"{serial}_ir1_{i:03d}.png"), cv2.IMREAD_GRAYSCALE)
     img = cv2.cvtColor(cv2.resize(gray, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC), cv2.COLOR_GRAY2BGR)
@@ -89,15 +90,16 @@ def main():
     cb = json.loads(args.calib.read_text(encoding="utf-8"))["vysledek"]
     Rd, td = np.array(cb["R_B_do_A"]), np.array(cb["t_B_do_A_mm"])
     Ra, ta, pa, fa = load_pose(args.folder_a, i, args.fit_suffix)
-    Rb, tb, pb, fb = load_pose(args.folder_b, i, args.fit_suffix)
+    Rb, tb, pb, fb = load_pose(args.folder_b, i, args.fit_suffix if args.fit_suffix_b is None else args.fit_suffix_b)
     b_in_a = (Rd @ Rb, Rd @ tb + td)
     a_in_b = (Rd.T @ Ra, Rd.T @ (ta - td))
+    both = list(F.load_meta(args.folder_a)["cameras"]) if args.folder_a == args.folder_b else [None, None]
     rows = []
     for folder, R, t, pts, fit, other, cam, oth in ((args.folder_a, Ra, ta, pa, fa, b_in_a, "A", "B"),
                                                    (args.folder_b, Rb, tb, pb, fb, a_in_b, "B", "A")):
         head = f"{args.name} {cam}, par {i}: {fit['inliers_pct']:.0f} % do 5 mm, RMS {fit['rms_mm']:.1f}"
-        rows.append(np.hstack([panel(folder, i, edges, R, t, pts, None, head),
-                               panel(folder, i, edges, R, t, pts, other, f"{args.name} {cam} + fit z {oth}")]))
+        rows.append(np.hstack([panel(folder, both["AB".index(cam)], i, edges, R, t, pts, None, head),
+                               panel(folder, both["AB".index(cam)], i, edges, R, t, pts, other, f"{args.name} {cam} + fit z {oth}")]))
     w = max(r.shape[1] for r in rows)
     rows = [cv2.copyMakeBorder(r, 0, 6, 0, w - r.shape[1], cv2.BORDER_CONSTANT) for r in rows]
     out = np.vstack(rows + [legend(w, args.model.stem)])

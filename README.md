@@ -60,6 +60,12 @@ conda env update -f environment.yml --prune
 
 ```powershell
 conda activate beton
+# dve pevne kamery, v tomto poradi (postup: docs/HANDOFF.md, oddil 4)
+python tools/p1_viditelnost.py                     # 1. viditelnost vzoru a expozice
+python tools/p2_kalibrace.py                       # 2. poloha kamer vuci sobe z desky ChArUco A4
+python tools/p3_mereni.py                          # 3. mereni betonu: emitory AB, jen A, jen B
+
+# jedna kamera a diagnostika
 python tools/usb_diagnose.py                       # kamery viditelné a na USB 3?
 python tools/check_camera.py                       # sériová čísla, FW, dostupné profily
 python tools/ir_stream_test.py                     # IR L+P 60 s, ztracené snímky, kalibrace, první pár

@@ -67,8 +67,9 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 - [ ] Při dalším měření: hloubka kamer na známé délce (deska v několika vzdálenostech), změřit vzdálenost kamer
 - [ ] Spojený fit a srovnání kříž vs. rovina vyhodnotit až po vyřešení nesrovnalosti
 - [ ] Fit: zabránit ujetí podél délky (rovina A pár 5, rovina B pár 4) a kontrolovat počet bodů
-- [ ] Zopakovat s pevně uchycenými kamerami a dvěma kabely, větší deska pro kalibraci na ~1 m
-- [ ] Test rušení projektorů: obě svítí / jen A / jen B / střídání po snímcích, stejná scéna, 10 párů od každé varianty. Očekávání: při současném svícení víc teček a možná víc chybných spárování; měřítko = počet teček na objektu, podíl skokanů (`fit_jitter3d.py`), opakovatelnost fitu.
+- [x] Připravené tři pipeline pro dvě pevné kamery (2026-12-11): `p1_viditelnost.py`, `p2_kalibrace.py`, `p3_mereni.py`, ChArUco A4; ověřeno jen simulací
+- [ ] **Teď: první měření na sestavě se dvěma pevnými kamerami** (notebook, postup v [HANDOFF.md](HANDOFF.md) oddíl 4): p1 → p2 → p3, změřit tisk A4 a vzdálenost kamer
+- [ ] Test rušení projektorů: obě svítí / jen A / jen B / střídání po snímcích, stejná scéna, 10 párů od každé varianty (dělá `p3_mereni.py`, střídání s `--interleave`). Očekávání: při současném svícení víc teček a možná víc chybných spárování; měřítko = počet teček na objektu, podíl skokanů (`fit_jitter3d.py`), opakovatelnost fitu.
 - [x] Snímací skript `tools/capture_2cam.py` (stavy emitorů AB/A/B/0, série nebo střídání, náhled). Bez kamer na serveru neověřen, ověří se u sestavy
 - [x] Tiskový soubor ChArUco: `tools/make_charuco.py` → `vystupy/kalibrace/charuco_11x8_32mm_A3.pdf` (detekce na vygenerovaném obrázku ověřena)
 - [x] ChArUco vytištěno na A3 a zkontrolováno (2026-12-03): první tisk se zmenšil na ~96 % (přizpůsobení stránce), nový tisk na 100 % sedí

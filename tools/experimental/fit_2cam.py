@@ -40,6 +40,7 @@ def parse_args():
                    help="kalibrace pro spojeny fit, vychozi: %(default)s")
     p.add_argument("--index", default="0-9", help="pary, napr. 0-9 nebo 0,3,5, vychozi: %(default)s")
     p.add_argument("--fit-suffix", default="", help="pripona fit_<i><suffix> z fit_stl.py")
+    p.add_argument("--fit-suffix-b", help="pripona fitu kamery B, kdyz jsou obe kamery v jedne slozce; vychozi: jako A")
     p.add_argument("--weight-z0", type=float, default=800, help="vychozi: %(default)s")
     p.add_argument("--model", type=Path, default=F.ROOT / "test_object" / "test_object_model.stl")
     p.add_argument("--samples", type=int, default=40000)
@@ -104,7 +105,7 @@ def main():
     fits = {}
     for i in idx:
         Ra, ta, pa = load_fit(args.folder_a, i, args.fit_suffix)
-        Rb, tb, pb = load_fit(args.folder_b, i, args.fit_suffix)
+        Rb, tb, pb = load_fit(args.folder_b, i, args.fit_suffix if args.fit_suffix_b is None else args.fit_suffix_b)
         # A: soumerna varianta nejblizsi prvnimu paru (fity jednotlivych paru muzou skoncit otocene o 180 st)
         if per:
             Ra, ta = min((compose_sym(Ra, ta, S, s) for _, S, s in symmetries(c)),

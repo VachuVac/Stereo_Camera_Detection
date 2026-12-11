@@ -6,7 +6,8 @@ pak zmerit kontrolni usecku 100 mm a sirku desky; skutecny rozmer pole zapsat do
 Desku nalepit na tuhou rovnou desku (sklo, hlinikova deska, dibond), ne na karton.
 
 Spusteni:
-  python tools/make_charuco.py
+  python tools/make_charuco.py                 A3, 11 x 8 poli po 32 mm
+  python tools/make_charuco.py --paper A4      A4, 9 x 6 poli po 29 mm (common.CHARUCO_A4)
   python tools/make_charuco.py --paper A2 --square-mm 45 --marker-mm 34
 """
 import argparse
@@ -19,7 +20,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-from common import CHARUCO, ROOT, charuco_board  # noqa: E402
+from common import BOARDS, CHARUCO, ROOT, charuco_board  # noqa: E402
 
 PAPERS = {"A4": (297, 210), "A3": (420, 297), "A2": (594, 420)}  # na sirku, mm
 PX_PER_MM = 12  # ~305 dpi
@@ -28,12 +29,17 @@ PX_PER_MM = 12  # ~305 dpi
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--paper", choices=PAPERS, default="A3", help="vychozi: %(default)s")
-    p.add_argument("--squares", default="{}x{}".format(*CHARUCO["squares"]), help="vychozi: %(default)s")
-    p.add_argument("--square-mm", type=float, default=CHARUCO["square_mm"], help="vychozi: %(default)s")
-    p.add_argument("--marker-mm", type=float, default=CHARUCO["marker_mm"], help="vychozi: %(default)s")
+    p.add_argument("--squares", help="napr. 11x8, vychozi podle --paper")
+    p.add_argument("--square-mm", type=float, help="vychozi podle --paper")
+    p.add_argument("--marker-mm", type=float, help="vychozi podle --paper")
     p.add_argument("--dictionary", default=CHARUCO["dictionary"], help="vychozi: %(default)s")
     p.add_argument("--out", type=Path, default=ROOT / "vystupy" / "kalibrace")
-    return p.parse_args()
+    args = p.parse_args()
+    board = BOARDS.get(args.paper, CHARUCO)
+    args.squares = args.squares or "{}x{}".format(*board["squares"])
+    args.square_mm = args.square_mm or board["square_mm"]
+    args.marker_mm = args.marker_mm or board["marker_mm"]
+    return args
 
 
 def main():
