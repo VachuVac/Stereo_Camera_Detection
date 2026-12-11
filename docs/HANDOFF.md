@@ -32,7 +32,9 @@ Konstrukce stojí, obě D457 jsou připojené najednou a dívají se z různých
 
 > **Pro agenta: veď uživatele postupem níže krok po kroku, v tomto pořadí.** Na začátku session zjisti, kde uživatel je, a dej mu vždy jen další krok: přesný příkaz, co má udělat rukama, co má vidět a jak pozná, že je to v pořádku. Počkej na výsledek (výpis nebo složku), zkontroluj ho a teprve pak pokračuj dalším. Nepřeskakovat: příprava → p1 → p2 → p3 → fit.
 
-**Skripty zatím běžely jen se simulovanými kamerami** (skutečné snímky z 2026-12-03 + vykreslená deska se známou polohou kamer), se dvěma skutečnými kamerami ještě ne. První spuštění na sestavě je i jejich test.
+**Stav 2026-12-11:** příprava hotová (deska změřena, 352 mm), p1 poprvé spuštěn na sestavě, spadl a je opravený (LOG 2026-12-11), čeká na celé spuštění. p2 a p3 na kamerách ještě neběžely.
+
+**Skripty byly předem vyzkoušené jen se simulovanými kamerami** (skutečné snímky z 2026-12-03 + vykreslená deska se známou polohou kamer). První spuštění na sestavě je i jejich test.
 
 ### Příprava (jednou)
 1. `git pull`, `conda activate beton`, zkopírovat `test_object/` ze serveru.
@@ -102,7 +104,7 @@ a `python tools/experimental/fit_compare.py captures/20261202_142250_prazec_sikm
 | `tools/p3_mereni.py` | notebook | **pipeline 3:** beton ve variantách AB/A/B, kontrola pohybu kamer, tečky a šum Z, příkazy fitu | jen simulace |
 | `tools/calib2cam.py` | notebook | výpočet kalibrace z mnoha poloh desky (společný fit 4 obrazů), jde spustit znovu na uložená data | simulace: 0,04°, 0,3 mm od skutečnosti |
 | `tools/rig2cam.py` | notebook | společné funkce pipeline (setup, tečky v oblasti, posun kamer) | |
-| `tools/capture_2cam.py` | notebook | dvě D457 najednou, emitory AB/A/B/0, série nebo střídání po snímcích, náhled (`a`/`b` emitor, `s` uložit) | neověřeno s kamerami |
+| `tools/capture_2cam.py` | notebook | dvě D457 najednou, emitory AB/A/B/0, série nebo střídání po snímcích, náhled (`a`/`b` emitor, `s` uložit) | ověřeno |
 | `tools/make_charuco.py` | server | tiskový soubor ChArUco (PDF/PNG v měřítku), deska v `common.CHARUCO` | ověřeno |
 | `tools/capture_meta.py` | server | čtení `meta.json` (1 i 2 kamery), volba kamery `--serial` | ověřeno |
 | `tools/dots3d.py` | server | 3D body vzoru z páru, `.ply`, rovina RANSAC | ověřeno |

@@ -114,9 +114,9 @@ def set_emitters(cams, state, exposure, args):
         cam.emitter = name in state
 
 
-def changed_part(a, b):
-    """Podil pixelu, ktere se mezi dvema snimky zretelne zmenily."""
-    return float((cv2.absdiff(a, b) > 12).mean())
+def changed_part(a, b, level=12):
+    """Podil pixelu, ktere se mezi dvema snimky zmenily o vic nez level."""
+    return float((cv2.absdiff(a, b) > level).mean())
 
 
 def switch_emitters(cams, state, exposure, args):
@@ -134,7 +134,8 @@ def switch_emitters(cams, state, exposure, args):
         now = left_images()
         elapsed = time.monotonic() - start
         if elapsed >= args.settle and last is not None:
-            seen = all(changed_part(b, n) > 0.015 for b, n, t in zip(before, now, toggled) if t)
+            # level 6: pri 4 ms jsou tecky slabe (zmena 4 % pixelu), sum mezi snimky dela nejvys 1 %
+            seen = all(changed_part(b, n, 6) > 0.015 for b, n, t in zip(before, now, toggled) if t)
             steady = all(changed_part(p, n) < 0.01 for p, n in zip(last, now))
             if seen and steady:
                 return True
@@ -216,6 +217,7 @@ def preview(cams, session, args):
         cv2.imshow(WINDOW, view)
         key = cv2.waitKey(1) & 0xFF
         if key in (ord("q"), 27) or cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1:
+            cv2.destroyAllWindows()  # okno bez waitKey Windows oznaci za zamrzle a muze ukoncit cely skript
             return exposure
         if key == ord("s"):
             record = session.save(pairs, state)

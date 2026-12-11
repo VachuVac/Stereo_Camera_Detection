@@ -17,6 +17,21 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-11 – Dvě pevné kamery – první (zkušební) spuštění p1, nedokončené
+- Sestava: obě D457 najednou (A …751, B …764, USB 3.2, vlastní řadiče), podle uživatele (hrubě metrem) výška pravé 1350 mm, levé 1340 mm, vzdálenost kamer 927 mm. Kamery vedle sebe, obě se dívají podobným směrem. Blok na snímcích **stojí na čele** (vršek 735–745 mm nad podlahou z `dots3d`), ne na velké ploše.
+- Data: `captures/20261211_135940_viditelnost` – **nepoužívat pro měření** (nedokončené, kamery se pak přestavily, oblast B = celý obraz). Ověření opravy: `captures/20261211_141029_overeni_prepinani` (4 ms), `captures/20261211_141044_overeni_prepinani` (12 ms).
+- Výsledek: skript skončil po 4 z 37 párů bez chybové hlášky. Log Windows: „Application Hang“, python.exe přestal odpovídat a byl ukončen.
+- Příčiny a opravy:
+  - okno náhledu zůstalo po `q` otevřené a během série ho nikdo neobsluhoval, Windows ho označily za zamrzlé → náhled se po `q` zavře;
+  - „zmena emitoru neni v obraze videt“ při 4 ms byl planý poplach: emitor B zhasl (metadata, obraz), ale slabé tečky změnily o víc než 12 úrovní jen 1,1 % pixelů (limit 1,5 %) → práh 6 úrovní (změna 4 %, šum v dosavadních sériích ≤ 1 %);
+  - prázdný výběr oblasti tiše znamenal celý obraz → výběr se teď opakuje.
+- Ověřeno na kamerách: přepnutí AB → A → B (při 4 ms i → 0) rozpoznáno ve všech 11 párech. Celý p1 po opravě ještě neproběhl.
+- Nesrovnalost: na bloku jen ~110 spárovaných teček z každé kamery (4 ms, hlavně horní konec, Z ~1,15–1,5 m), na maketě 2026-12-03 to bylo ~850–900 (12 ms, 0,75 m, blok naležato). Fit v p3 navíc počítá s blokem na velké ploše (`--model-up z`).
+- Kalibrační deska: delší strana šachovnice změřena znovu **352 mm** (2026-12-04 metrem 353), pole 32,0 mm platí. Měřítko desky ze sterea 1,007–1,009 tisk nevysvětluje.
+- Další krok: potvrdit polohu bloku, spustit celý p1 znovu.
+
+---
+
 ## 2026-12-04 – Maketa: změřené rozměry (odlitek, tisk)
 - Data: měření uživatele metrem; porovnání s výsledky v `captures/20261203_111216_maketa2_A/results/fit_2cam.json` a `captures/20261203_120011_rovina_blok2_A/results/fit_2cam.json`.
 - **Délka odlitku ~735 mm** (uživatel, „73,5 cca“), model má 775 mm → odlitek je o ~40 mm kratší. Souhlasí s odhadem z mračen obou kamer (~740 mm). Uživatel připraví přesnější model. Test se zkráceným modelem 740 mm (záznam 2026-12-03) dal rozdíl blok vs. deska 7–18 mm a **natočení ~1,1–1,2° zůstalo** – pro 735 mm se čeká podobně.

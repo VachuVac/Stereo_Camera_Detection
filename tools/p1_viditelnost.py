@@ -4,7 +4,7 @@ Prubeh (vse v jednom spusteni):
   1. kontrola kamer (USB 3, seriova cisla);
   2. zivy nahled obou kamer: namirit tak, aby obe videly cely objekt.  a / b = emitor A / B,
      + / - = expozice, saturace je cervena,  q = pokracovat;
-  3. v kazde kamere oznacit mysi obdelnik kolem objektu (Enter = potvrdit, c = cely obraz);
+  3. v kazde kamere oznacit mysi obdelnik kolem objektu (Enter = potvrdit, c = znovu);
   4. samo: emitory AB, A, B x vsechny expozice, z kazde kombinace --count paru, nakonec par bez emitoru;
   5. samo: pocet sparovanych tecek na objektu, saturace, doporucena expozice (nejkratsi, ktera ma ve vsech
      stavech emitoru a obou kamerach aspon 95 % nejlepsiho poctu tecek a malo saturovanych tecek).
@@ -44,14 +44,18 @@ def parse_args():
 
 
 def select_roi(image, role):
-    """Obdelnik objektu (x0, y0, x1, y1); c nebo prazdny vyber = cely obraz."""
-    name = f"Kamera {role}: oznac objekt, Enter = potvrdit, c = cely obraz"
-    cv2.namedWindow(name, cv2.WINDOW_NORMAL)
-    cv2.resizeWindow(name, image.shape[1], image.shape[0])
+    """Obdelnik objektu (x0, y0, x1, y1). Prazdny vyber se opakuje: p3 oblast pouziva jako vyrez pro fit."""
+    name = f"Kamera {role}: oznac objekt, Enter = potvrdit, c = znovu"
     bright = cv2.convertScaleAbs(image, alpha=min(3.0, 110 / max(image.mean(), 1)))
-    x, y, w, h = cv2.selectROI(name, bright, showCrosshair=False)
-    cv2.destroyWindow(name)
-    return [int(x), int(y), int(x + w), int(y + h)] if w > 20 and h > 20 else [0, 0, image.shape[1], image.shape[0]]
+    while True:
+        cv2.namedWindow(name, cv2.WINDOW_NORMAL)
+        cv2.resizeWindow(name, image.shape[1], image.shape[0])
+        x, y, w, h = (int(v) for v in cv2.selectROI(name, bright, showCrosshair=False))
+        cv2.destroyWindow(name)
+        if w > 20 and h > 20:
+            print(f"Kamera {role}: oblast objektu {w} x {h} px")
+            return [x, y, x + w, y + h]
+        print(f"Kamera {role}: nic neoznaceno, tahni mysi obdelnik kolem objektu a potvrd Enterem")
 
 
 def capture(args):
