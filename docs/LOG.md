@@ -17,6 +17,14 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-11 – Nový model odlitku, světlo pro kalibraci, nový začátek
+- Model `test_object/mesh_v2026.stl` (uživatel): délka mezi čely ~740 mm, konce ~152 mm, výška ~99–100 mm, střed 52 mm, uzavřená síť, 266 136 trojúhelníků. Originál má délku v ose x a je pootočený ~0,6° → srovnaná kopie `mesh_v2026_osy.stl` (`tools/experimental/srovnat_model.py`), výchozí ve skriptech fitu a v p3.
+- Zkouška modelu na snímcích z 2026-12-03 (kříž, 20 fitů, `results/fit_*_v2026.json` v `captures/20261203_111216_maketa2_A` a `captures/20261203_111121_maketa2_B`): 94–98 % bodů do 5 mm, RMS 1,6–1,9 mm. Srovnání s kalibrací z desky uživatel zastavil, **výsledek není**. Dál se na těchto datech nepracuje.
+- Světlo bez emitorů: `captures/20261211_152616_svetlo_bez_emitoru` (60 ms, gain 16): 99. percentil jasu 52 (A) a 58 (B), černá 16. Při 12 ms jen 24–25. Proti 2026-12-03 ~12× tmavší → p2 spouštět s delší expozicí a vyšším gainem (HANDOFF.md oddíl 4).
+- Rozhodnutí uživatele: začít od znova v nové session, nejdřív kalibrace ChArUco, pak jednotlivá měření.
+
+---
+
 ## 2026-12-11 – Varianta 1/6: kamery vedle sebe, blok naležato – p1 celý
 - Sestava: kamery vedle sebe, výška podle uživatele levá 1330 mm, pravá 1340 mm, vzdálenost ~935 mm; blok naležato na stoličce. 360 mW, gain 16, expozice 4–24 ms × AB/A/B, 2 páry na kombinaci.
 - Data: `captures/20261211_150000_viditelnost` (páry 0–5 ručně v náhledu, 6–41 série, 42 bez emitorů), `results/setup.json`, `results/beton_tecky.json`; obrázky `vystupy/20261211_150000_viditelnost/prehled.png` a `beton_tecky.png`.

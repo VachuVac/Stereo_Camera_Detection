@@ -63,13 +63,15 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 - [x] Změřeno 2026-12-04: odlitek ~735 mm (model 775), šachovnice 353 mm (tisk v pořádku), vzdálenost kamer nelze (sestava rozebraná) (LOG.md)
 - [x] Přepočet s modelem 735 mm (2026-12-04): rozdíl v místě bloku 9–22 mm (dřív 35–38), podél délky jen 3–6 mm; natočení 1,35–1,40° zůstává v obou uspořádáních, spojený fit pořád ~77 % (LOG.md)
 - [x] Přesný model odlitku dodán 2026-12-11 (`mesh_v2026.stl`)
-- [ ] **Přepočet s přesným modelem**, včetně průřezu (úkosy, zaoblení) → přepočítat fity a `fit_2cam.py`; zkontrolovat zbylé natočení ~1,4° a měřítko ~0,5 %
+- [ ] Na nových datech s přesným modelem ověřit rozdíl kalibrace z bloku a z desky (dřív ~1,4°) a měřítko ~0,5 %. Data z 2026-12-03 nepřepočítávat (uživatel 2026-12-11)
 - [ ] Fit: rovina A pár 3 s modelem 735 mm selhal (žádný bod do 5 mm)
 - [ ] Při dalším měření: hloubka kamer na známé délce (deska v několika vzdálenostech), změřit vzdálenost kamer
 - [ ] Spojený fit a srovnání kříž vs. rovina vyhodnotit až po vyřešení nesrovnalosti
 - [ ] Fit: zabránit ujetí podél délky (rovina A pár 5, rovina B pár 4) a kontrolovat počet bodů
 - [x] Připravené tři pipeline pro dvě pevné kamery (2026-12-11): `p1_viditelnost.py`, `p2_kalibrace.py`, `p3_mereni.py`; kalibrace deskou A3 (výchozí), A4 jako záloha `--board A4`; ověřeno jen simulací
-- [ ] **Teď: první měření na sestavě se dvěma pevnými kamerami** (notebook, postup v [HANDOFF.md](HANDOFF.md) oddíl 4): p1 → p2 → p3, změřit vzdálenost kamer (zatím hrubě 927 mm). Zkušební p1 spadl, opraveno (LOG 2026-12-11), spustit znovu
+- [ ] **Teď: od znova** (postup v [HANDOFF.md](HANDOFF.md) oddíl 4): nejdřív kalibrace p2 deskou ChArUco, pak p1 a p3 pro jednotlivé varianty
+- [ ] p3: kontrolu pohybu kamer snímat s expozicí a gainem referenčního snímku z p2 (jinak je ve tmě černá)
+- [ ] Fit stojícího bloku (`fit_stl.py` počítá s vodorovnou délkou)
 - [ ] **Porovnání uspořádání (uživatel 2026-12-11):** kamery vedle sebe / proti sobě v linii / do kříže, každé s blokem nastojato i naležato = 6 variant. Pro každou p1 (expozice × AB/A/B), v `--note` název varianty. Po každé změně kamer nová kalibrace p2 (otočení bloku ji nevyžaduje). Tečky jen na betonu: `tools/experimental/beton_tecky.py` (nastojato `--thickness 735`). Hotovo: vedle sebe naležato.
 - [ ] Test rušení projektorů: obě svítí / jen A / jen B / střídání po snímcích, stejná scéna, 10 párů od každé varianty (dělá `p3_mereni.py`, střídání s `--interleave`). Očekávání: při současném svícení víc teček a možná víc chybných spárování; měřítko = počet teček na objektu, podíl skokanů (`fit_jitter3d.py`), opakovatelnost fitu.
 - [x] Snímací skript `tools/capture_2cam.py` (stavy emitorů AB/A/B/0, série nebo střídání, náhled). Bez kamer na serveru neověřen, ověří se u sestavy
@@ -77,7 +79,7 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 - [x] ChArUco vytištěno na A3 a zkontrolováno (2026-12-03): první tisk se zmenšil na ~96 % (přizpůsobení stránce), nový tisk na 100 % sedí
 - [x] Kalibrační skript (poloha kamery B vůči A): `tools/experimental/calib_pair.py`, jen rohy šachovnice
 - [x] Fit jednoho modelu na spojená mračna obou kamer: `tools/experimental/fit_2cam.py` (výsledek čeká na nesrovnalost výše)
-- [ ] 3D sken testovacího objektu (uživatel) → model pro fit; porovnat se STL z návrhu.
+- [x] 3D model skutečného odlitku (uživatel, 2026-12-11) → `mesh_v2026.stl`, porovnán se STL z návrhu (SHRNUTI.md)
 - [ ] Výstup fitu: střed díry pro šroub v souřadnicích sestavy; mapa odchylek tvaru odlitku od skenu.
 
 ## Potom (neřešit teď)

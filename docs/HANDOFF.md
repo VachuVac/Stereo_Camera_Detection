@@ -1,18 +1,18 @@
 # Předání práce mezi sezeními
 
-Stav k 2026-12-11 (připravené tři pipeline pro dvě pevné kamery, měření teprve proběhne). **Od teď se pracuje jen na notebooku**, viz oddíl 2. **Nová session začíná tady**, pak [SHRNUTI.md](SHRNUTI.md) (co víme), [FIT.md](FIT.md) (jak funguje fit a jak číst grafy), [TASKS.md](TASKS.md) (otevřené úkoly) a horní záznamy [LOG.md](LOG.md). Celý plán: [PLAN.md](PLAN.md). Pravidla pro agenta: [../CLAUDE.md](../CLAUDE.md).
+Stav k 2026-12-11, 15:30. **Uživatel chce začít od znova: nejdřív kalibrace ChArUco, pak jednotlivá měření** (oddíl 4). Kalibrace nových pevných kamer ještě neexistuje. **Od teď se pracuje jen na notebooku**, viz oddíl 2. **Nová session začíná tady**, pak [SHRNUTI.md](SHRNUTI.md) (co víme), [FIT.md](FIT.md) (jak funguje fit a jak číst grafy), [TASKS.md](TASKS.md) (otevřené úkoly) a horní záznamy [LOG.md](LOG.md). Celý plán: [PLAN.md](PLAN.md). Pravidla pro agenta: [../CLAUDE.md](../CLAUDE.md).
 
 ## 1. O co jde
 
-Na lince pro pražce PKK13 W49 se má poloha pražce (a z ní poloha hmoždinek pro roboty) určit fitem 3D modelu na data z IR stereo kamer s projekcí náhodného vzoru. Experiment ověřuje metodu na dvou Intel RealSense D457 a betonovém testovacím objektu („rybí kost“, 775 × 157 × 103 mm, `test_object/test_object_model.stl`). Cíl měření: 3σ ≤ 2 mm a ≤ 0,5° na hmoždinkách, hlavně rychle a spolehlivě (PLAN.md, oddíl 2).
+Na lince pro pražce PKK13 W49 se má poloha pražce (a z ní poloha hmoždinek pro roboty) určit fitem 3D modelu na data z IR stereo kamer s projekcí náhodného vzoru. Experiment ověřuje metodu na dvou Intel RealSense D457 a betonovém testovacím objektu („rybí kost“, ~740 × 152 × 100 mm, model `test_object/mesh_v2026.stl`). Cíl měření: 3σ ≤ 2 mm a ≤ 0,5° na hmoždinkách, hlavně rychle a spolehlivě (PLAN.md, oddíl 2).
 
 ## 2. Jak pracujeme
 
 - **Jen notebook (rozhodnutí uživatele 2026-12-11).** Notebook u sestavy (Windows, `C:\Users\admin\Desktop\beton_snimani`) snímá i zpracovává, data se nikam nepřenášejí. Server FOTOGRAM-NODE1 (`F:\beton_snimani`) se dál nepoužívá, zůstávají na něm starší data. Kde dokumentace (i CLAUDE.md, oddíl „Dva počítače“) píše „zkopírovat na server“, už to neplatí. Dřívější důvod serveru: zpracování běželo tam, kde agent a všechna data; kamery k němu připojené nebyly.
-- **Jednorázový přenos server → notebook** (není v gitu): složka `test_object/` (12 MB, hlavně `mesh_v2026.stl` a srovnaný `mesh_v2026_osy.stl`). Starší `captures/` jen když se k nim bude vracet (přepočet dat z 2026-12-03).
+- **Jednorázový přenos server → notebook** (není v gitu): složka `test_object/` (12 MB, hlavně `mesh_v2026.stl` a srovnaný `mesh_v2026_osy.stl`).
 - **Kód přes git:** GitHub `https://github.com/VachuVac/beton_snimani` (soukromý). Commity dělá agent, push uživatel (`git push` nebo Sync ve VS Code). V commitech ani souborech žádné uvádění agenta jako autora (žádné `Co-Authored-By`). Na notebooku zkontrolovat `git config user.name` a `user.email`.
 - **Prostředí:** conda `beton` z `environment.yml` (Python 3.12, pyrealsense2 2.59.1, numpy 2.5.4, opencv 5.0.0, matplotlib pro grafy) ; před spuštěním `conda activate beton`. scipy ani open3d v prostředí nejsou; nová závislost jen přes `environment.yml`.
-- **Komunikace s uživatelem:** jazykem, kterým píše (dřív česky, 2026-12-11 anglicky). Kdykoli je potřeba něco udělat u kamery, napsat **přesný postup krok po kroku** (co spustit, kam kliknout, co kontrolovat, co zkopírovat zpět). Uživatel chce úkoly bez rozdělování „kdo co dělá“ a nechce formulace typu „shrnutí pro kolegu“. Výsledky vždy zapsat do LOG.md, závěry do SHRNUTI.md.
+- **Komunikace s uživatelem:** jazykem, kterým píše (česky). Kdykoli je potřeba něco udělat u kamery, napsat **přesný postup krok po kroku** (co spustit, kam kliknout, co kontrolovat, co zkopírovat zpět). Uživatel chce úkoly bez rozdělování „kdo co dělá“ a nechce formulace typu „shrnutí pro kolegu“. Výsledky vždy zapsat do LOG.md, závěry do SHRNUTI.md.
 - Změny plánu (PLAN.md) schvaluje uživatel. Pořadí úkolů nechal uživatel na agentovi.
 
 ## 3. Kde jsme
@@ -26,48 +26,49 @@ Hotovo (detail v SHRNUTI.md a LOG.md):
 - **Dvě kamery na maketě** (2026-12-03): kříž a rovina naměřeny postupně jedním kabelem, kamera B se při přepojení pohnula. Zpracováno: kalibrace z desky ±1,2 mm / ±0,06°, fit bloku z každé kamery 93–94 % / RMS 1,6–1,9 mm, opakovatelnost kříž 0,2 mm / 0,1°. **Kalibrace z bloku nesouhlasí s deskou o ~35 mm a ~1,2°** (LOG.md 2026-12-03, zpracování).
 - **Fit ze tří stran** (2026-12-02, kamera …764 šikmo): poloha určená ve všech osách, RMS 1,4–1,7 mm, opakovatelnost středu 0,43 mm a natočení 0,23° (1σ). Bez zpřesnění disparity, okno na šikmých plochách škodí.
 
-## 4. Další krok: měření se dvěma pevnými kamerami (notebook)
+## 4. Další krok: od znova, nejdřív kalibrace, pak měření
 
-Konstrukce stojí, obě D457 jsou připojené najednou a dívají se z různých úhlů. **Kalibruje se deskou ChArUco A3** (11 × 8 polí po 32 mm, stávající tisk; uživatel 2026-12-11 našel rovnou podložku, na kterou se vejde). Deska A4 (9 × 6 po 29 mm) zůstává jako záloha: `make_charuco.py --paper A4` a `p2_kalibrace.py --board A4`.
+**Zadání uživatele (2026-12-11):**
+- Začít od znova: **nejdřív kalibrace deskou ChArUco, potom jednotlivá měření**. Při každé změně polohy kamer kalibrovat znovu.
+- **S daty z 2026-12-03 nepracovat**, ani je nepřepočítávat; uživatel o to nežádal. Žádné výpočty navíc bez domluvy.
+- Pro fit používat model s největším počtem polygonů (`mesh_v2026.stl`). `_10k` a `_1k` jen kdyby byl potřeba výkon.
+- Porovnat 3 uspořádání kamer (vedle sebe / proti sobě v linii / do kříže) × blok nastojato a naležato = 6 variant, emitory AB, A, B. S „nastojato“ počkat, až bude kalibrace.
 
-> **Pro agenta: veď uživatele postupem níže krok po kroku, v tomto pořadí.** Na začátku session zjisti, kde uživatel je, a dej mu vždy jen další krok: přesný příkaz, co má udělat rukama, co má vidět a jak pozná, že je to v pořádku. Počkej na výsledek (výpis nebo složku), zkontroluj ho a teprve pak pokračuj dalším. Nepřeskakovat: příprava → p1 → p2 → p3 → fit.
+> **Pro agenta:** veď uživatele krok po kroku, vždy jen další krok: přesný příkaz, co udělat rukama, co má vidět a jak pozná, že je to v pořádku. Počkej na výsledek, zkontroluj ho a teprve pak pokračuj.
 
-**Stav 2026-12-11:** příprava hotová (deska změřena, 352 mm), p1 na sestavě funguje (LOG 2026-12-11), právě se jím porovnává 6 uspořádání kamer a bloku (TASKS.md). p2 a p3 na kamerách ještě neběžely.
+### Co je hotové
+- Kamery A = 341522302751, B = 342622302764, USB 3.2, vlastní řadiče. Prostředí `beton` kompletní.
+- Deska A3 změřena: delší strana 352 mm, pole 32,0 mm platí (bez `--square-mm`).
+- p1 na skutečných kamerách funguje (opravy v LOG 2026-12-11). **p2 a p3 na skutečných kamerách ještě neběžely**, jen se simulovanými; první spuštění je i jejich test.
+- Zkušební data kamer vedle sebe, blok naležato na stoličce (`captures/20261211_150000_viditelnost`): 12 ms, na betonu ~250 teček při AB proti ~140–165 s jedním emitorem. Bez kalibrace, při novém začátku se změří znovu.
 
-**Skripty byly předem vyzkoušené jen se simulovanými kamerami** (skutečné snímky z 2026-12-03 + vykreslená deska se známou polohou kamer). První spuštění na sestavě je i jejich test.
-
-### Příprava (jednou)
-1. `git pull`, `conda activate beton`, zkopírovat `test_object/` ze serveru.
-2. Stávající tisk A3 nalepit na rovnou podložku bez bublin a zvlnění. Delší strana (11 polí) má mít 352,0 mm; metrem naměřeno 353 (LOG 2026-12-04), což je v přesnosti metru. Když půjde změřit přesněji a vyjde jinak, zadat p2 `--square-mm <změřeno / 11>`. Nový tisk, jen kdyby byl poškozený: `python tools/make_charuco.py` → `vystupy/kalibrace/charuco_11x8_32mm_A3.pdf`, 100 %.
-3. Obě kamery na USB 3 (každá vlastní port), zapnout aspoň 10 minut předem (teplota), utáhnout uchycení.
-
-### Pořadí
+### Postup pro jedno uspořádání kamer
 | | Příkaz | Co dělá uživatel | Výsledek |
 |---|---|---|---|
-| 1 | `python tools/p1_viditelnost.py --note "..."` | blok na místo; v náhledu namířit kamery, `q`; v obou kamerách označit blok myší, Enter | `captures/<čas>_viditelnost/results/setup.json` (expozice, oblasti), `vystupy/<čas>_viditelnost/prehled.png` |
-| 2 | `python tools/p2_kalibrace.py` | mezerník bez desky v záběru, pak ~15 poloh desky (celá v obou kamerách, různá místa a náklony, prsty mimo pole), `q` | `captures/<čas>_kalibrace/results/calib_pair.json`, verdikt v konzoli |
-| 3 | `python tools/p3_mereni.py` | zadat název polohy bloku, počkat, posunout blok, další název; prázdný = konec | `captures/<čas>_mereni_<název>/results/souhrn.json`, příkazy pro fit |
+| 0 | `python tools/capture_2cam.py --preview` | namířit kamery (obě vidí celý blok a místo na desku), utáhnout, nechat běžet ~10 min (zahřátí), `q` | – |
+| 1 | `python tools/p2_kalibrace.py --fps 15 --exposure 60 --gain 64` | desku pryč ze záběru, mezerník = referenční snímek; pak ~15 poloh desky kolem místa bloku (celá v obou kamerách, různé náklony, prsty mimo pole, opřít, nehýbat), `q` | `captures/<čas>_kalibrace/results/calib_pair.json`, verdikt v konzoli |
+| 2 | `python tools/p1_viditelnost.py --note "vedle sebe, lezato, ..."` | **kamerami už nehýbat**; `q`, označit blok v obou oknech s rezervou (fit bere obdélník přesně) | `results/setup.json`, `vystupy/<čas>_viditelnost/prehled.png` |
+| 3 | `python tools/experimental/beton_tecky.py captures/<čas>_viditelnost` | spouští agent | tečky jen na betonu, šum Z, rovinnost; `beton_tecky.png` zkontrolovat |
+| 4 | `python tools/p3_mereni.py` | zadat název polohy, počkat; prázdný název = konec | `captures/<čas>_mereni_<název>/results/souhrn.json`, příkazy pro fit |
 
-Od kroku 1 se kamerami nesmí hýbat. Když se pohnou, zopakovat 2 (a 1, když blok vyjede z označené oblasti). p3 pohyb sám kontroluje podle pozadí (limit 0,5 px) před měřením i po něm.
+Otočení bloku (naležato → nastojato) kalibraci nemění, stačí znovu 2–4. p3 bere nejnovější `setup.json` a nejnovější kalibraci.
 
-**Varianty emitoru v p3** (zadání uživatele): AB = svítí obě, A = A svítí a B ne, B = A nesvítí a B ano; snímají vždy obě kamery, 10 párů na variantu. `--interleave` přidá střídání po snímcích.
-
-**Zpoždění emitoru:** uživatel viděl v náhledu, že se vzor zapíná a vypíná se zpožděním. Po přepnutí se proto čeká aspoň 0,8 s (`--settle`) a pak, až je změna vidět v obraze a obraz je ustálený; neověřené páry mají v `meta.json` `ustaleno: false` a vyhodnocení na ně upozorní.
-
-**Deska v ruce:** kamery nejsou hardwarově synchronizované, pár se proto uloží sám, až když rohy v obou kamerách stojí (do 0,4 px, `--still-px`). Lepší je desku opřít. Nerozpozná se při velkém sklonu (nad ~60°) nebo když je daleko.
+### Na co dát pozor
+- **Tma v IR:** při kalibraci jsou emitory zhasnuté a místnost je teď v IR ~12× tmavší než 2026-12-03. Výchozích 15 ms nestačí (obraz skoro černý). Změřeno bez emitorů při 60 ms a gain 16 (`captures/20261211_152616_svetlo_bez_emitoru`): nejsvětlejší 1 % obrazu 52–58, černá 16. Proto `--fps 15 --exposure 60 --gain 64`; **gain 64 nevyzkoušený**. Když desku nenajde, přidat světlo s IR složkou (halogen, klasická žárovka, denní světlo; LED svítí v IR málo).
+- **Kontrola pohybu kamer v p3** snímá pár bez emitorů při 15 ms a s gainem z p1. Ve tmě bude skoro černý a kontrola nebude spolehlivá. Před prvním p3 opravit: použít expozici, gain a fps referenčního snímku z p2.
+- Kamery proti sobě: obě musí vidět stejnou stranu desky, tedy mířit šikmo dolů. V náhledu hlídat červená místa (oslnění projektorem druhé kamery).
+- **Nastojato:** p3 vypisuje příkazy fitu pro ležící blok (`--model-up z`). `fit_stl.py` hledá délku vodorovně a stojící blok zatím neumí, nutno doplnit. `beton_tecky.py --thickness 735` je pro nastojato neověřené, může započítat pozadí.
+- Blok na stoličce: stolička je ve výřezu také, u fitu zkontrolovat, že se model nechytil na ni.
+- V náhledu p1 není potřeba ukládat klávesou `s`, série se snímá sama.
 
 ### Po měření
-1. Porovnat varianty AB / A / B v `souhrn.json`: počet spárovaných teček na bloku a šum Z. Očekávání: při AB víc teček; pokud AB zhorší šum, projektory se ruší.
-2. Spustit příkazy fitu, které p3 vypíše (blok na velké ploše, `--up` z podlahy), pro víc indexů a všechny tři varianty; srovnat opakovatelnost. Obrázek: `fit_2cam_view.py` se stejnou složkou dvakrát, `--fit-suffix _A --fit-suffix-b _B`.
-3. **Hlavní otevřená otázka z 2026-12-03:** kalibrace z bloku a z desky se lišily o ~1,4° a 9–22 mm (s modelem 735 mm). Nové snímky jsou současné, kamery pevné a poloh desky víc. Když rozdíl zůstane, podezřelý je průřez modelu (uživatel připravuje přesnější), když zmizí, byla to stará kalibrace.
-4. Změřit metrem vzdálenost kamer (mezi levými IR čočkami) a porovnat s výpisem p2. `meritko_desky` v `calib_pair.json` ukáže, jestli platí ~0,5–0,8 % z minula. **Pozor na něj:** na datech roviny z 2026-12-03 (`captures/20261203_115717_rovina_charuco_p2_A` a další) vyšlo 1,0077 a volné měřítko posune kameru B v místě desky o 8,5 mm (`zmena_pri_volnem_meritku_mm`), takže může vysvětlovat část rozdílu 9–22 mm. Je to jen ze 2 poloh desky, vliv na spojený fit neověřen.
+1. Porovnat AB / A / B (`souhrn.json`): počet teček a šum Z z 10 párů. Zatím (2 páry) rušení projektorů nevidět.
+2. Spustit fity, které p3 vypíše, porovnat opakovatelnost a spojený fit obou kamer s kalibrací z desky.
+3. Vzdálenost kamer z p2 porovnat s metrem (vedle sebe ~927–935 mm), zkontrolovat `meritko_desky`.
+4. **Otevřené z 2026-12-03:** kalibrace z bloku a z desky se lišily o ~1,4° a 9–22 mm se starým nepřesným modelem. Ověřit na nových datech s novým modelem.
 5. Zapsat do LOG.md, SHRNUTI.md, TASKS.md.
 
-### Přepočet dat z 2026-12-03 (starší sestava, po jedné kameře)
-- kalibrace: `python tools/experimental/calib_pair.py --pose captures/20261203_115717_rovina_charuco_p2_A,captures/20261203_115804_rovina_charuco_p2_B --pose captures/20261203_115929_rovina_charuco_p3_A,captures/20261203_115857_rovina_charuco_p3_B --out captures/20261203_115717_rovina_charuco_p2_A/results/calib_pair_rovina.json` (kříž: jen p2, `--out .../calib_pair_kriz.json`; `--mono` jen levý IR);
-- fit jedné kamery: `python tools/experimental/fit_stl.py captures/20261203_111216_maketa2_A --index <i> --model-up z --refine 0 --weight-z0 800 --iso 3,40 --shifts=-150,-100,-50,0,50,100,150 --bbox 450,220,820,640 --up=-0.0281,-0.6443,-0.7642` (B `maketa2_B` bbox 450,280,830,650 up 0.0554,-0.7188,-0.6930; rovina A bbox 580,190,800,620 up -0.0431,-0.6361,-0.7704; rovina B bbox 540,280,740,680 up 0.0543,-0.7183,-0.6936);
-- dvě kamery: `python tools/experimental/fit_2cam.py captures/20261203_111216_maketa2_A captures/20261203_111121_maketa2_B --calib captures/20261203_110720_charuco_p2_A/results/calib_pair_kriz.json --index 0-9` (rovina `--index 0-3,5-9`; s modelem 735 mm `--fit-suffix _735 --model test_object/test_object_model_735.stl --suffix _735`, rovina `--index 0-2,4-9`); obrázek: `fit_2cam_view.py` se stejnými složkami a `--calib`, `--index <i> --fit-suffix _735 --model ... --name kriz`.
-
+### Poznámky k fitu
 **Směr od 2026-12-02 (PLAN.md oddíl 2a):** maketa se 2 kamerami proti sobě; ověřit rušení projektorů; výstupem střed díry pro šroub s přesností ~5 mm; objekt se změří 3D skenerem a fituje se sken; na měření je ~30 s. Rozměry makety a návody: [MAKETA.md](MAKETA.md).
 
 Starší otevřené body z fitu ze tří stran:
