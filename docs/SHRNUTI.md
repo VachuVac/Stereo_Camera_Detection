@@ -2,6 +2,10 @@
 
 Stav k 2026-12-03. Podrobnosti a data ke každému bodu jsou v [LOG.md](LOG.md), plán v [PLAN.md](PLAN.md), otevřené úkoly v [TASKS.md](TASKS.md). Tento soubor aktualizovat, když se změní některý závěr.
 
+## Testovací objekt
+- Délka odlitku ~735 mm (model 775 mm, prozatímní `test_object_model_735.stl`). Přesný model se dělá (uživatel 2026-12-11).
+- **Referenční značky (menší terčíky) jsou nalepené přímo na betonu, vždy po třech. Od středu levé do středu pravé je vždy 42 mm** (uživatel 2026-12-11). Poloha prostřední značky a umístění trojic na odlitku zatím nejsou zapsané.
+
 ## Kamery (K1)
 - Dvě D457 v USB režimu (hlásí se jako D455), sériová čísla **341522302751** a **342622302764**. Obě FW **5.17.3.10** (SDK 2.59.1 pro D455 USB vyžaduje ≥ 5.17.3.10), USB 3.2, každá na vlastním USB řadiči notebooku.
 - Levý + pravý IR Y8 1280×800 @ 30 FPS: 60 s bez ztraceného snímku, L a P snímky současné (posun časových značek 0,0 ms).

@@ -28,6 +28,7 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 - Ověřeno na kamerách: přepnutí AB → A → B (při 4 ms i → 0) rozpoznáno ve všech 11 párech. Celý p1 po opravě ještě neproběhl.
 - Nesrovnalost: na bloku jen ~110 spárovaných teček z každé kamery (4 ms, hlavně horní konec, Z ~1,15–1,5 m), na maketě 2026-12-03 to bylo ~850–900 (12 ms, 0,75 m, blok naležato). Fit v p3 navíc počítá s blokem na velké ploše (`--model-up z`).
 - Kalibrační deska: delší strana šachovnice změřena znovu **352 mm** (2026-12-04 metrem 353), pole 32,0 mm platí. Měřítko desky ze sterea 1,007–1,009 tisk nevysvětluje.
+- Doplnění (uživatel): na betonu jsou nalepené referenční značky vždy po třech, střed levé – střed pravé **42 mm**. Přesný model odlitku se dělá.
 - Další krok: potvrdit polohu bloku, spustit celý p1 znovu.
 
 ---
