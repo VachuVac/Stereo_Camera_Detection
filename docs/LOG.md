@@ -17,6 +17,16 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-11 – Server: příprava vyhodnocení otáčení, chybí přesný model; druhý projektor někdy není vidět
+- Data na serveru úplná: 13 složek série (`captures/20261211_163245_otaceni_0` až `captures/20261211_164202_otaceni_-60`) a `captures/20261211_170505_video_otaceni`. **Chybí `test_object/mesh_v2026_osy.stl`**, výsledný fit proto ještě není.
+- `otaceni_fit.py` odladěn se starým modelem 735 mm (výstupy s příponou `_m735`, **jen zkouška, nepoužívat jako výsledek**): série doběhne pro všech 13 úhlů, video se sleduje všech 1030 snímků bez ztráty a fit od nuly na 12 snímcích dá totéž (≤ 0,4 mm, ≤ 0,2°). 3D body jsou uložené v `results/tecky.npz`, s novým modelem se nepočítají znovu.
+- **Stolička se mezi sérií a videem posunula (~60 mm)**, proto start videa z polohy série selhal. Kamery se nepohnuly. Start se teď hledá od nuly uprostřed videa.
+- **Nesrovnalost v datech, na modelu nezávislá:** v 5 z 13 složek (0, 30, 50, 60, −10°) vidí každá kamera jen vzor vlastního projektoru, i když jsou zapnuté oba. Teček je pak ~3600–4200 místo ~5300–6100 na kameru. Rozhoduje posun časových značek B proti A (mod 33,3 ms): při |posunu| ≤ 5,4 ms druhý vzor není vidět, od 8 ms ano (při 8 ms jen zčásti); platí ve všech 13 složkách. Pravděpodobné vysvětlení: projektor svítí jen při expozici své kamery a kamery běží nesynchronně, posun se při každém spuštění nastaví náhodně. Video má posun −15 ms, oba vzory jsou vidět celou dobu.
+- Důsledek: porovnání emitorů AB / A / B a počtu bodů mezi úhly je platné jen po rozdělení na tyto dvě skupiny. Pro další měření posun kontrolovat nebo kamery synchronizovat.
+- Další krok: zkopírovat model, spustit `otaceni_fit.py` a `otaceni_grafika.py` bez `--model` a `--suffix`.
+
+---
+
 ## 2026-12-11 – Video otáčení −60 → 60° změřeno, vyhodnocení přesunuto na server
 - Data: `captures/20261211_170505_video_otaceni`, 1030 párů z každé kamery, 34,4 s, 29,9 FPS, 0 ztracených snímků, emitory AB, 12 ms, gain 16.
 - Kamery se mezi sérií a videem nepohnuly: posun pozadí ≤ 0,16 px (proti `captures/20261211_164202_otaceni_-60`).
