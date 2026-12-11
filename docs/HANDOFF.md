@@ -32,7 +32,7 @@ Konstrukce stojí, obě D457 jsou připojené najednou a dívají se z různých
 
 > **Pro agenta: veď uživatele postupem níže krok po kroku, v tomto pořadí.** Na začátku session zjisti, kde uživatel je, a dej mu vždy jen další krok: přesný příkaz, co má udělat rukama, co má vidět a jak pozná, že je to v pořádku. Počkej na výsledek (výpis nebo složku), zkontroluj ho a teprve pak pokračuj dalším. Nepřeskakovat: příprava → p1 → p2 → p3 → fit.
 
-**Stav 2026-12-11:** příprava hotová (deska změřena, 352 mm), p1 poprvé spuštěn na sestavě, spadl a je opravený (LOG 2026-12-11), čeká na celé spuštění. p2 a p3 na kamerách ještě neběžely.
+**Stav 2026-12-11:** příprava hotová (deska změřena, 352 mm), p1 na sestavě funguje (LOG 2026-12-11), právě se jím porovnává 6 uspořádání kamer a bloku (TASKS.md). p2 a p3 na kamerách ještě neběžely.
 
 **Skripty byly předem vyzkoušené jen se simulovanými kamerami** (skutečné snímky z 2026-12-03 + vykreslená deska se známou polohou kamer). První spuštění na sestavě je i jejich test.
 
@@ -108,6 +108,7 @@ a `python tools/experimental/fit_compare.py captures/20261202_142250_prazec_sikm
 | `tools/make_charuco.py` | server | tiskový soubor ChArUco (PDF/PNG v měřítku), deska v `common.CHARUCO` | ověřeno |
 | `tools/capture_meta.py` | server | čtení `meta.json` (1 i 2 kamery), volba kamery `--serial` | ověřeno |
 | `tools/dots3d.py` | server | 3D body vzoru z páru, `.ply`, rovina RANSAC | ověřeno |
+| `tools/experimental/beton_tecky.py` | notebook | tečky jen na betonu, šum Z a rovinnost pro každou expozici a stav emitoru z dat p1 | ověřeno naležato |
 | `tools/experimental/fit_stl.py` | server | segmentace objektu + ICP proti STL, overlay hran; `--model-up`, `--shifts`, `--refine`, `--iso` | ověřeno na 3 stranách, pomalý, křehký start |
 | `tools/experimental/fit_compare.py` | server | opakovatelnost polohy modelu mezi páry, symetrie 180° | ověřeno |
 | `tools/experimental/fit_residuals.py` | server | grafy odchylek fitu: snímek, plochy modelu, vs. hrana / sklon / Z | ověřeno |

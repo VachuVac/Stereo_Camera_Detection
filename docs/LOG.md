@@ -17,6 +17,28 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-11 – Varianta 1/6: kamery vedle sebe, blok naležato – p1 celý
+- Sestava: kamery vedle sebe, výška podle uživatele levá 1330 mm, pravá 1340 mm, vzdálenost ~935 mm; blok naležato na stoličce. 360 mW, gain 16, expozice 4–24 ms × AB/A/B, 2 páry na kombinaci.
+- Data: `captures/20261211_150000_viditelnost` (páry 0–5 ručně v náhledu, 6–41 série, 42 bez emitorů), `results/setup.json`, `results/beton_tecky.json`; obrázky `vystupy/20261211_150000_viditelnost/prehled.png` a `beton_tecky.png`.
+- Očekávání: ~12 ms, nejvíc teček při AB. Splněno: p1 doporučil **12 ms**, saturace 0 %, přepnutí emitorů ověřeno u všech párů.
+- Tečky jen na betonu (`tools/experimental/beton_tecky.py`), 12 ms:
+
+  | emitory | kamera | na betonu | z toho horní plocha | šum Z mezi snímky (1σ) | rovinnost horní plochy (RMS) |
+  |---|---|---|---|---|---|
+  | AB | A | **258** | 158 | 0,69 mm | 3,3 mm |
+  | A | A | 141 | 91 | 0,47 mm | 3,3 mm |
+  | B | A | 161 | 102 | 0,76 mm | 3,1 mm |
+  | AB | B | **250** | 154 | 0,57 mm | 3,6 mm |
+  | A | B | 136 | 86 | 0,73 mm | 3,7 mm |
+  | B | B | 167 | 105 | 0,51 mm | 3,1 mm |
+
+- Od 8 ms počet teček na betonu neroste (254 / 251 → 258 / 250 při 12 ms), při 4 ms chybí ~25–35 %. Šum Z klesá ještě mezi 8 a 12 ms.
+- Hodnocení: **rušení projektorů se v tomto uspořádání neprojevilo.** AB dá o 50–85 % víc teček, šum leží mezi hodnotami s jedním emitorem, jistě chybných spárování je ≤ 1,2 % ve všech stavech. Šum je menší s vlastním emitorem kamery než s cizím. Šum je jen ze 2 párů na stav, poměry brát orientačně; potvrdí p3 (10 párů).
+- Výška kamer nad podlahou z hloubky: A 1321 mm, B 1328 mm, tj. o 9–12 mm méně než metrem (místo měření na kameře neznámé, nehodnotit jako chybu měřítka).
+- Další krok: stejné kamery, blok nastojato (p1), pak další uspořádání kamer.
+
+---
+
 ## 2026-12-11 – Kamery vedle sebe, blok naležato na stoličce – počet teček na betonu (AB / A / B)
 - Sestava: kamery vedle sebe, ~1,32 m nad podlahou (z `dots3d`), blok leží na stoličce, horní plocha ~525 mm nad podlahou, Z na bloku ~1,05–1,14 m. 360 mW, gain 16. Poznámka v `meta.json` („stojato“) neplatí, zůstala z příkladu.
 - Data: `captures/20261211_142125_viditelnost`, 6 párů uložených ručně v náhledu (1 pár na kombinaci). Vlastní série p1 neproběhla (chybí oblasti i `setup.json`).
