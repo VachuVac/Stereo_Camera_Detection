@@ -51,15 +51,19 @@ def parse_args():
     return p.parse_args()
 
 
+def reference_frame(calib):
+    """(slozka, zaznam) referencniho snimku sceny z p2, (slozka, None) kdyz neni."""
+    folder = CAPTURES / calib.get("slozka", "")
+    frames = load_meta(folder)["frames"] if (folder / "meta.json").exists() else []
+    return folder, next((f for f in frames if f.get("step") == "reference"), None)
+
+
 def check_shift(calib, folder, serials, rois, index):
     """Posun kamer proti referencnimu snimku z p2 ({role: (px, bodu)}), {} kdyz reference neni."""
-    ref_folder = CAPTURES / calib.get("slozka", "")
-    if not (ref_folder / "meta.json").exists():
-        return {}
-    ref = next((f["index"] for f in load_meta(ref_folder)["frames"] if f.get("step") == "reference"), None)
+    ref_folder, ref = reference_frame(calib)
     if ref is None:
         return {}
-    return {role: R.camera_shift(R.read_left(ref_folder, s, ref), R.read_left(folder, s, index), rois[role])
+    return {role: R.camera_shift(R.read_left(ref_folder, s, ref["index"]), R.read_left(folder, s, index), rois[role])
             for role, s in zip("AB", serials)}
 
 
@@ -151,10 +155,13 @@ def measure(cams, args, name, setup, calib, calib_path):
     (session.folder / "results").mkdir()
     (session.folder / "results" / "calib_pair.json").write_text(json.dumps(calib, indent=2), encoding="utf-8")
     shifts = session.meta["posun_kamer"] = {}
+    # stejna expozice a gain jako reference z p2, jinak je snimek bez emitoru ve tme cerny
+    ref = reference_frame(calib)[1]
+    dark = ref["cameras"][serials[0]]["settings"] if ref else {"exposure": 15000, "gain": args.gain}
+    dark_args = argparse.Namespace(**{**vars(args), "gain": dark["gain"]})
 
     def still(moment):
-        # stejna expozice jako referencni snimek p2 neni nutna, porovnavaji se hrany pozadi
-        run_plan(cams, session, ["0"], args, 15000, step=f"bez_emitoru_{moment}")
+        run_plan(cams, session, ["0"], dark_args, dark["exposure"], step=f"bez_emitoru_{moment}")
         shift = check_shift(calib, session.folder, serials, setup["roi"], len(session.frames) - 1)
         shifts[moment] = shift
         session.write()

@@ -70,7 +70,7 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 - [ ] Fit: zabránit ujetí podél délky (rovina A pár 5, rovina B pár 4) a kontrolovat počet bodů
 - [x] Připravené tři pipeline pro dvě pevné kamery (2026-12-11): `p1_viditelnost.py`, `p2_kalibrace.py`, `p3_mereni.py`; kalibrace deskou A3 (výchozí), A4 jako záloha `--board A4`; ověřeno jen simulací
 - [ ] **Teď: od znova** (postup v [HANDOFF.md](HANDOFF.md) oddíl 4): nejdřív kalibrace p2 deskou ChArUco, pak p1 a p3 pro jednotlivé varianty
-- [ ] p3: kontrolu pohybu kamer snímat s expozicí a gainem referenčního snímku z p2 (jinak je ve tmě černá)
+- [x] p3: kontrola pohybu kamer snímá s expozicí a gainem referenčního snímku z p2 (2026-12-11, na kamerách neověřeno)
 - [ ] Fit stojícího bloku (`fit_stl.py` počítá s vodorovnou délkou)
 - [ ] **Porovnání uspořádání (uživatel 2026-12-11):** kamery vedle sebe / proti sobě v linii / do kříže, každé s blokem nastojato i naležato = 6 variant. Pro každou p1 (expozice × AB/A/B), v `--note` název varianty. Po každé změně kamer nová kalibrace p2 (otočení bloku ji nevyžaduje). Tečky jen na betonu: `tools/experimental/beton_tecky.py` (nastojato `--thickness 735`). Hotovo: vedle sebe naležato.
 - [ ] Test rušení projektorů: obě svítí / jen A / jen B / střídání po snímcích, stejná scéna, 10 párů od každé varianty (dělá `p3_mereni.py`, střídání s `--interleave`). Očekávání: při současném svícení víc teček a možná víc chybných spárování; měřítko = počet teček na objektu, podíl skokanů (`fit_jitter3d.py`), opakovatelnost fitu.

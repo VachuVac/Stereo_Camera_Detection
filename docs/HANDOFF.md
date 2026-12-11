@@ -55,7 +55,7 @@ Otočení bloku (naležato → nastojato) kalibraci nemění, stačí znovu 2–
 
 ### Na co dát pozor
 - **Tma v IR:** při kalibraci jsou emitory zhasnuté a místnost je teď v IR ~12× tmavší než 2026-12-03. Výchozích 15 ms nestačí (obraz skoro černý). Změřeno bez emitorů při 60 ms a gain 16 (`captures/20261211_152616_svetlo_bez_emitoru`): nejsvětlejší 1 % obrazu 52–58, černá 16. Proto `--fps 15 --exposure 60 --gain 64`; **gain 64 nevyzkoušený**. Když desku nenajde, přidat světlo s IR složkou (halogen, klasická žárovka, denní světlo; LED svítí v IR málo).
-- **Kontrola pohybu kamer v p3** snímá pár bez emitorů při 15 ms a s gainem z p1. Ve tmě bude skoro černý a kontrola nebude spolehlivá. Před prvním p3 opravit: použít expozici, gain a fps referenčního snímku z p2.
+- **Kontrola pohybu kamer v p3** bere expozici a gain referenčního snímku z p2 (opraveno 2026-12-11, ověřeno jen se simulovanými kamerami).
 - Kamery proti sobě: obě musí vidět stejnou stranu desky, tedy mířit šikmo dolů. V náhledu hlídat červená místa (oslnění projektorem druhé kamery).
 - **Nastojato:** p3 vypisuje příkazy fitu pro ležící blok (`--model-up z`). `fit_stl.py` hledá délku vodorovně a stojící blok zatím neumí, nutno doplnit. `beton_tecky.py --thickness 735` je pro nastojato neověřené, může započítat pozadí.
 - Blok na stoličce: stolička je ve výřezu také, u fitu zkontrolovat, že se model nechytil na ni.
