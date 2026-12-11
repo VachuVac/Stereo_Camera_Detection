@@ -58,7 +58,7 @@ Od kroku 1 se kamerami nesmí hýbat. Když se pohnou, zopakovat 2 (a 1, když b
 1. Porovnat varianty AB / A / B v `souhrn.json`: počet spárovaných teček na bloku a šum Z. Očekávání: při AB víc teček; pokud AB zhorší šum, projektory se ruší.
 2. Spustit příkazy fitu, které p3 vypíše (blok na velké ploše, `--up` z podlahy), pro víc indexů a všechny tři varianty; srovnat opakovatelnost. Obrázek: `fit_2cam_view.py` se stejnou složkou dvakrát, `--fit-suffix _A --fit-suffix-b _B`.
 3. **Hlavní otevřená otázka z 2026-12-03:** kalibrace z bloku a z desky se lišily o ~1,4° a 9–22 mm (s modelem 735 mm). Nové snímky jsou současné, kamery pevné a poloh desky víc. Když rozdíl zůstane, podezřelý je průřez modelu (uživatel připravuje přesnější), když zmizí, byla to stará kalibrace.
-4. Změřit metrem vzdálenost kamer (mezi levými IR čočkami) a porovnat s výpisem p2. `meritko_desky` v `calib_pair.json` ukáže, jestli platí ~0,5–0,8 % z minula.
+4. Změřit metrem vzdálenost kamer (mezi levými IR čočkami) a porovnat s výpisem p2. `meritko_desky` v `calib_pair.json` ukáže, jestli platí ~0,5–0,8 % z minula. **Pozor na něj:** na datech roviny z 2026-12-03 (`captures/20261203_115717_rovina_charuco_p2_A` a další) vyšlo 1,0077 a volné měřítko posune kameru B v místě desky o 8,5 mm (`zmena_pri_volnem_meritku_mm`), takže může vysvětlovat část rozdílu 9–22 mm. Je to jen ze 2 poloh desky, vliv na spojený fit neověřen.
 5. Zapsat do LOG.md, SHRNUTI.md, TASKS.md.
 
 ### Přepočet dat z 2026-12-03 (starší sestava, po jedné kameře)
