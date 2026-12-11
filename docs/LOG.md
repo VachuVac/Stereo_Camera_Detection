@@ -17,6 +17,27 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-11 – Kamery vedle sebe, blok naležato na stoličce – počet teček na betonu (AB / A / B)
+- Sestava: kamery vedle sebe, ~1,32 m nad podlahou (z `dots3d`), blok leží na stoličce, horní plocha ~525 mm nad podlahou, Z na bloku ~1,05–1,14 m. 360 mW, gain 16. Poznámka v `meta.json` („stojato“) neplatí, zůstala z příkladu.
+- Data: `captures/20261211_142125_viditelnost`, 6 párů uložených ručně v náhledu (1 pár na kombinaci). Vlastní série p1 neproběhla (chybí oblasti i `setup.json`).
+- Metoda: spárované tečky s výškou 435–570 mm nad podlahou (rovina z `dots3d`), tj. bez sedáku stoličky (~420 mm); zkontrolováno v obraze. Jednorázový výpočet, není v `tools/`.
+- Výsledek (spárované tečky na betonu, v závorce % saturovaných):
+
+  | expozice | emitory | kamera A | kamera B |
+  |---|---|---|---|
+  | 41 ms | AB | **232** (1) | **229** (0) |
+  | 41 ms | A | 138 (0) | 138 (0) |
+  | 41 ms | B | 162 (0) | 163 (1) |
+  | 165 ms | AB | 294 (34) | 315 (44) |
+  | 165 ms | A | 160 (54) | 177 (34) |
+  | 165 ms | B | 187 (27) | 208 (72) |
+
+- Hodnocení: obě svítící kamery dají o ~40–70 % víc teček než jedna, jak se čekalo. 165 ms je přesvícené, nepoužívat. Šum a chybná spárování při AB z 1 páru určit nelze.
+- **Oprava staršího čísla:** „~900 (A) / ~830 (B) teček na bloku“ z 2026-12-03 byly tečky v celém výřezu včetně podlahy. Stejnou metodou (15–125 mm nad podlahou) je na bloku v `20261203_111216_maketa2_A` 172–174 a v `20261203_111121_maketa2_B` 160–163, což souhlasí se 110–177 body ve fitech.
+- Další krok: celý p1 (expozice 4–24 ms, označit blok).
+
+---
+
 ## 2026-12-11 – Dvě pevné kamery – první (zkušební) spuštění p1, nedokončené
 - Sestava: obě D457 najednou (A …751, B …764, USB 3.2, vlastní řadiče), podle uživatele (hrubě metrem) výška pravé 1350 mm, levé 1340 mm, vzdálenost kamer 927 mm. Kamery vedle sebe, obě se dívají podobným směrem. Blok na snímcích **stojí na čele** (vršek 735–745 mm nad podlahou z `dots3d`), ne na velké ploše.
 - Data: `captures/20261211_135940_viditelnost` – **nepoužívat pro měření** (nedokončené, kamery se pak přestavily, oblast B = celý obraz). Ověření opravy: `captures/20261211_141029_overeni_prepinani` (4 ms), `captures/20261211_141044_overeni_prepinani` (12 ms).
@@ -26,7 +47,7 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
   - „zmena emitoru neni v obraze videt“ při 4 ms byl planý poplach: emitor B zhasl (metadata, obraz), ale slabé tečky změnily o víc než 12 úrovní jen 1,1 % pixelů (limit 1,5 %) → práh 6 úrovní (změna 4 %, šum v dosavadních sériích ≤ 1 %);
   - prázdný výběr oblasti tiše znamenal celý obraz → výběr se teď opakuje.
 - Ověřeno na kamerách: přepnutí AB → A → B (při 4 ms i → 0) rozpoznáno ve všech 11 párech. Celý p1 po opravě ještě neproběhl.
-- Nesrovnalost: na bloku jen ~110 spárovaných teček z každé kamery (4 ms, hlavně horní konec, Z ~1,15–1,5 m), na maketě 2026-12-03 to bylo ~850–900 (12 ms, 0,75 m, blok naležato). Fit v p3 navíc počítá s blokem na velké ploše (`--model-up z`).
+- Nesrovnalost: na bloku jen ~110 spárovaných teček z každé kamery (4 ms, hlavně horní konec, Z ~1,15–1,5 m), na maketě 2026-12-03 to bylo ~160–175 (12 ms, 0,75 m, blok naležato; číslo opraveno, viz záznam výše). Fit v p3 navíc počítá s blokem na velké ploše (`--model-up z`).
 - Kalibrační deska: delší strana šachovnice změřena znovu **352 mm** (2026-12-04 metrem 353), pole 32,0 mm platí. Měřítko desky ze sterea 1,007–1,009 tisk nevysvětluje.
 - Doplnění (uživatel): na betonu jsou nalepené referenční značky vždy po třech, střed levé – střed pravé **42 mm**. Přesný model odlitku se dělá.
 - Další krok: potvrdit polohu bloku, spustit celý p1 znovu.

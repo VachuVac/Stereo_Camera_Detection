@@ -60,7 +60,8 @@ Stav k 2026-12-03. Podrobnosti a data ke každému bodu jsou v [LOG.md](LOG.md),
 - Opakovatelnost jedné kamery (0,19 mm, 0,08°) je hluboko pod 5 mm; rozhoduje přesnost a spojení dvou kamer.
 
 ## Maketa se dvěma kamerami (2026-12-03)
-- Kříž i rovina naměřeny postupně jedním kabelem. Expozice 12 ms a záběr v pořádku, ~850–900 teček na bloku z každé kamery.
+- Kříž i rovina naměřeny postupně jedním kabelem. Expozice 12 ms a záběr v pořádku, ~160–175 spárovaných teček na bloku z každé kamery (dřív uváděných 850–900 zahrnovalo podlahu ve výřezu).
+- **Obě kamery svítí (AB): o ~40–70 % víc teček na betonu než jedna** (2026-12-11, vedle sebe, ~1,1 m, 41 ms: 230 proti 138–163). Zatím 1 pár na stav, vliv na šum neověřen.
 - ChArUco značky jsou na ~1 m nečitelné (buňka 1,5–2 px); použitelné jsou jen rohy šachovnice.
 - Kamery na stativech se při přepojování kabelu pohybují (B o 3,5–7 px, A o 3 px). Pro další měření nutné pevné uchycení a dva kabely.
 - **Kalibrace A–B z desky:** rohy šachovnice z černých polí a přímek mřížky (reprojekce ~0,15 px), poloha desky z L + P IR. Mezi dvěma polohami desky shoda ±1,2 mm a ±0,06°. Stereo vidí desku o 0,7–0,9 % větší (tisk nebo měřítko hloubky, neověřeno). Rektifikace má soustavný rozdíl y L/P ~0,18 px (A +, B −).
