@@ -17,6 +17,18 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-11 – Blok na otočné stoličce s deskou ChArUco za ním – zkouška skriptu p4, 0°
+- Sestava: kamery vedle sebe (levá 1330 mm, pravá 1340 mm, vzdálenost ~935 mm, metrem), blok naležato na otočné stoličce, deska A3 stojí na výšku za blokem. Tečky 360 mW, 12 ms, gain 16, AB / A / B po 10 párech; jasný pár bez emitorů 60 ms.
+- Data: `captures/20261211_160240_otaceni_0` (jasný pár gain 64, přesvícený), zkoušky jasu `captures/20261211_160316_otaceni_0` (gain 16) a `captures/20261211_160334_otaceni_0` (gain 32), po 1 páru na stav. Obrázek `vystupy/20261211_160240_otaceni_0/fit_bez_oznaceni.png`.
+- Jeden úhel trvá ~25 s, posun kamer během snímání ≤ 0,01 px. Světla je teď víc než při zkoušce v 15:26, pro jasný pár stačí **60 ms a gain 16** (výchozí v p4).
+- Detekce desky: u kamery A chyběl 1–5 rohů ze 70 a celá deska se zahodila. `calib_pair.py` má teď záložní průchod (stačí 85 % rohů, zbytek z mřížky, v každé krajní řadě aspoň 2 nalezené). Potom deska nalezena ve všech zkušebních snímcích obou kamer; zakrytá celá krajní řada nebo sloupec se správně odmítne.
+- Kalibrace z jediné polohy desky: vzdálenost kamer **938,1–938,6 mm** (metrem ~935), úhel mezi kamerami 40,7°.
+- Beton vyříznutý ve 3D bez označování (před rovinou desky, výška nad podlahou od horní plochy dolů o 92 mm): 240 (A) a 247 (B) teček. Fit prvních 2 párů AB: do 5 mm 90–91 % (A) a 85–87 % (B), RMS 2,1 mm. Jednorázový výpočet, zatím není v `tools/`. `fit_stl.py` s obdélníkem je tu nevhodný: deska a stolička padají do výběru.
+- Nesrovnalost: poloha bloku z A a z B (převedená deskou) se liší o 2,7 mm a **1,1°**. Jen 1 poloha desky a 1 pár, starší rozdíl byl ~1,4°. Ověřit na sérii úhlů.
+- Další krok: série úhlů po ~10°, na každém `p4_otaceni.py <úhel>`; kalibrace společně ze všech poloh desky.
+
+---
+
 ## 2026-12-11 – Nový model odlitku, světlo pro kalibraci, nový začátek
 - Model `test_object/mesh_v2026.stl` (uživatel): délka mezi čely ~740 mm, konce ~152 mm, výška ~99–100 mm, střed 52 mm, uzavřená síť, 266 136 trojúhelníků. Originál má délku v ose x a je pootočený ~0,6° → srovnaná kopie `mesh_v2026_osy.stl` (`tools/experimental/srovnat_model.py`), výchozí ve skriptech fitu a v p3.
 - Zkouška modelu na snímcích z 2026-12-03 (kříž, 20 fitů, `results/fit_*_v2026.json` v `captures/20261203_111216_maketa2_A` a `captures/20261203_111121_maketa2_B`): 94–98 % bodů do 5 mm, RMS 1,6–1,9 mm. Srovnání s kalibrací z desky uživatel zastavil, **výsledek není**. Dál se na těchto datech nepracuje.

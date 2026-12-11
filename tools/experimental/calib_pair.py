@@ -99,10 +99,12 @@ def largest_cluster(pts, reach):
     return pts[best]
 
 
-def grid_from_squares(img, win, c, shape=SHAPE):
+def grid_from_squares(img, win, c, shape=SHAPE, min_part=1.0):
     """Vnitrni rohy = mista, kde se dotykaji rohy dvou cernych poli (uhloprickou). Serazeni do mrizky
-    NY x NX homografii z obrysu (konvexni obal rohu je ctyruhelnik)."""
+    NY x NX homografii z obrysu (konvexni obal rohu je ctyruhelnik). S min_part < 1 staci tato cast rohu
+    a chybejici se dopocitaji z homografie (pak je musi zpresnit refine_lines)."""
     NX, NY = shape
+    need = int(np.ceil(min_part * NX * NY))
     sqs, side = black_squares(img, win, c)
     if len(sqs) < 10:
         return None
@@ -117,9 +119,9 @@ def grid_from_squares(img, win, c, shape=SHAPE):
         if i < j and D[i, j] < 0.6 * side and int(np.argmin(D[j])) == i:
             pts.append((P[i] + P[j]) / 2)
     pts = np.array(pts, np.float32)
-    if len(pts) >= NX * NY:
+    if len(pts) >= need:
         pts = largest_cluster(pts, 2.0 * side)
-    if len(pts) < NX * NY:
+    if len(pts) < need:
         return None
     hull = cv2.convexHull(pts)
     q = cv2.approxPolyDP(hull, 0.05 * cv2.arcLength(hull, True), True).reshape(-1, 2)
@@ -127,10 +129,32 @@ def grid_from_squares(img, win, c, shape=SHAPE):
         return None
     for nx, ny in ((NX, NY), (NY, NX)):
         dst = np.array([[0, 0], [nx - 1, 0], [nx - 1, ny - 1], [0, ny - 1]], np.float32)
-        uv = cv2.perspectiveTransform(pts[None], cv2.getPerspectiveTransform(q.astype(np.float32), dst))[0]
+        H = cv2.getPerspectiveTransform(q.astype(np.float32), dst)
+        uv = cv2.perspectiveTransform(pts[None], H)[0]
         r = np.round(uv)
         ok = (np.abs(uv - r).max(1) < 0.25) & (r[:, 0] >= 0) & (r[:, 0] < nx) & (r[:, 1] >= 0) & (r[:, 1] < ny)
         g = np.full((ny, nx, 2), np.nan)
+        if min_part < 1:
+            for _ in range(5):  # bez rohoveho bodu je obrys krivy, prirazeni se zpresni z nalezenych bodu
+                if ok.sum() < 0.4 * NX * NY:
+                    break
+                H, _ = cv2.findHomography(pts[ok].astype(np.float64), r[ok], cv2.RANSAC, 0.1)
+                if H is None:
+                    ok[:] = False
+                    break
+                uv = cv2.perspectiveTransform(pts[None].astype(np.float64), H)[0]
+                r = np.round(uv)
+                ok = (np.abs(uv - r).max(1) < 0.25) & (r >= 0).all(1) & (r[:, 0] < nx) & (r[:, 1] < ny)
+            # v kazde krajni rade musi byt aspon 2 nalezene rohy, jinak by mrizka mohla byt o pole posunuta
+            edges = [(r[ok, k] == v).sum() for k, v in ((0, 0), (0, nx - 1), (1, 0), (1, ny - 1))]
+            if len(np.unique(r[ok], axis=0)) < need or min(edges) < 2:
+                continue
+            H, _ = cv2.findHomography(r[ok], pts[ok].astype(np.float64), cv2.RANSAC, 1.0)
+            cells = np.array([[[u, v] for u in range(nx)] for v in range(ny)], np.float64)
+            g = cv2.perspectiveTransform(cells, H)
+            if np.median(np.linalg.norm(g[r[ok, 1].astype(int), r[ok, 0].astype(int)] - pts[ok], axis=1)) > 0.05 * side:
+                continue
+            return g if nx == NX else g.transpose(1, 0, 2)
         for p, (u, v) in zip(pts[ok], r[ok].astype(int)):
             g[v, u] = p
         if not np.isnan(g).any():
@@ -189,8 +213,8 @@ def refine_lines(img, grid, half=3.0):
 
 def find_corners(img, method="lines", shape=SHAPE):
     """Rohy sachovnice NY x NX (px) nebo None."""
-    for win, c in THRESHOLDS:
-        g = grid_from_squares(img, win, c, shape)
+    for win, c, part in [(*th, 1.0) for th in THRESHOLDS] + [(*th, 0.85) for th in THRESHOLDS]:
+        g = grid_from_squares(img, win, c, shape, part)
         if g is not None:
             break
     else:
