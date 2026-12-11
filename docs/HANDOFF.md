@@ -28,13 +28,15 @@ Hotovo (detail v SHRNUTI.md a LOG.md):
 
 ## 4. Další krok: měření se dvěma pevnými kamerami (notebook)
 
-Konstrukce stojí, obě D457 jsou připojené najednou a dívají se z různých úhlů. Uživatel má rovnou desku jen A4, proto nový ChArUco A4 (9 × 6 polí po 29 mm, 261 × 174 mm), drží se blíž ke kamerám.
+Konstrukce stojí, obě D457 jsou připojené najednou a dívají se z různých úhlů. **Kalibruje se deskou ChArUco A3** (11 × 8 polí po 32 mm, stávající tisk; uživatel 2026-12-11 našel rovnou podložku, na kterou se vejde). Deska A4 (9 × 6 po 29 mm) zůstává jako záloha: `make_charuco.py --paper A4` a `p2_kalibrace.py --board A4`.
+
+> **Pro agenta: veď uživatele postupem níže krok po kroku, v tomto pořadí.** Na začátku session zjisti, kde uživatel je, a dej mu vždy jen další krok: přesný příkaz, co má udělat rukama, co má vidět a jak pozná, že je to v pořádku. Počkej na výsledek (výpis nebo složku), zkontroluj ho a teprve pak pokračuj dalším. Nepřeskakovat: příprava → p1 → p2 → p3 → fit.
 
 **Skripty zatím běžely jen se simulovanými kamerami** (skutečné snímky z 2026-12-03 + vykreslená deska se známou polohou kamer), se dvěma skutečnými kamerami ještě ne. První spuštění na sestavě je i jejich test.
 
 ### Příprava (jednou)
 1. `git pull`, `conda activate beton`, zkopírovat `test_object/` ze serveru.
-2. `python tools/make_charuco.py --paper A4` → `vystupy/kalibrace/charuco_9x6_29mm_A4.pdf`. Tisk na 100 % (bez přizpůsobení stránce), nalepit na rovnou desku bez bublin. Změřit 9 polí po delší straně (má být 261,0 mm); jinak zadat p2 `--square-mm <změřeno / 9>`.
+2. Stávající tisk A3 nalepit na rovnou podložku bez bublin a zvlnění. Delší strana (11 polí) má mít 352,0 mm; metrem naměřeno 353 (LOG 2026-12-04), což je v přesnosti metru. Když půjde změřit přesněji a vyjde jinak, zadat p2 `--square-mm <změřeno / 11>`. Nový tisk, jen kdyby byl poškozený: `python tools/make_charuco.py` → `vystupy/kalibrace/charuco_11x8_32mm_A3.pdf`, 100 %.
 3. Obě kamery na USB 3 (každá vlastní port), zapnout aspoň 10 minut předem (teplota), utáhnout uchycení.
 
 ### Pořadí
@@ -96,7 +98,7 @@ a `python tools/experimental/fit_compare.py captures/20261202_142250_prazec_sikm
 | `tools/capture_ir.py` | notebook | náhled (`+`/`-` expozice ×1,4, `e` emitor, `g`/`G` gain, `s` uložit, `q` konec) nebo série emitor × expozice; `--depth` i vestavěná hloubka (jen s `--height 720`); výchozí laser 360 mW | ověřeno |
 | `tools/common.py` | oba | společné funkce (kamera, kalibrace, nastavení, složky) | |
 | `tools/p1_viditelnost.py` | notebook | **pipeline 1:** náhled, označení bloku, emitory AB/A/B × expozice, doporučená expozice | jen simulace |
-| `tools/p2_kalibrace.py` | notebook | **pipeline 2:** ChArUco A4 (nebo `--board A3`) oběma kamerami, samo ukládá stojící desku, hned spočítá kalibraci | jen simulace |
+| `tools/p2_kalibrace.py` | notebook | **pipeline 2:** ChArUco A3 (nebo `--board A4`) oběma kamerami, samo ukládá stojící desku, hned spočítá kalibraci | jen simulace |
 | `tools/p3_mereni.py` | notebook | **pipeline 3:** beton ve variantách AB/A/B, kontrola pohybu kamer, tečky a šum Z, příkazy fitu | jen simulace |
 | `tools/calib2cam.py` | notebook | výpočet kalibrace z mnoha poloh desky (společný fit 4 obrazů), jde spustit znovu na uložená data | simulace: 0,04°, 0,3 mm od skutečnosti |
 | `tools/rig2cam.py` | notebook | společné funkce pipeline (setup, tečky v oblasti, posun kamer) | |

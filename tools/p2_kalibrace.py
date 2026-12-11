@@ -1,4 +1,4 @@
-"""PIPELINE 2: vzajemna poloha dvou pevnych kamer z desky ChArUco (vychozi A4, 9 x 6 poli po 29 mm).
+"""PIPELINE 2: vzajemna poloha dvou pevnych kamer z desky ChArUco (vychozi A3, 11 x 8 poli po 32 mm).
 
 Deska se drzi v ruce nebo opre tak, aby ji CELOU videly obe kamery; emitory jsou zhasnute. Kamery nejsou hardwarove
 synchronizovane, proto se par ulozi sam, az kdyz se deska v obou kamerach prestane hybat. Pak je potreba desku
@@ -13,9 +13,9 @@ Prubeh:
 Vystup: captures/<cas>_kalibrace/ a v ni results/calib_pair.json (cte ho p3 a fit_2cam.py).
 
 Spusteni:
-  python tools/p2_kalibrace.py                        rozmer pole podle vytisku 29 mm
-  python tools/p2_kalibrace.py --square-mm 28.95      zmereny rozmer pole (9 poli / 9)
-  python tools/p2_kalibrace.py --board A3             velka deska 11 x 8 po 32 mm
+  python tools/p2_kalibrace.py                        deska A3, pole 32 mm
+  python tools/p2_kalibrace.py --square-mm 32.05      zmereny rozmer pole (delsi strana / 11)
+  python tools/p2_kalibrace.py --board A4             mala deska 9 x 6 poli po 29 mm
 Vypocet znovu z ulozenych dat: python tools/calib2cam.py captures/<cas>_kalibrace
 """
 import argparse
@@ -38,7 +38,7 @@ NEW_POSE_PX = 40       # o tolik se musi deska pohnout aspon v jedne kamere, aby
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     R.add_stream_args(p)
-    p.add_argument("--board", choices=BOARDS, default="A4", help="vychozi: %(default)s")
+    p.add_argument("--board", choices=BOARDS, default="A3", help="vychozi: %(default)s")
     p.add_argument("--square-mm", type=float, help="zmereny rozmer pole, vychozi podle --board")
     p.add_argument("--exposure", type=float, default=15, help="ms, vychozi: %(default)s")
     p.add_argument("--target", type=int, default=15, help="cilovy pocet poloh, vychozi: %(default)s")

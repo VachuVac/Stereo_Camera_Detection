@@ -62,7 +62,7 @@ conda env update -f environment.yml --prune
 conda activate beton
 # dve pevne kamery, v tomto poradi (postup: docs/HANDOFF.md, oddil 4)
 python tools/p1_viditelnost.py                     # 1. viditelnost vzoru a expozice
-python tools/p2_kalibrace.py                       # 2. poloha kamer vuci sobe z desky ChArUco A4
+python tools/p2_kalibrace.py                       # 2. poloha kamer vuci sobe z desky ChArUco A3
 python tools/p3_mereni.py                          # 3. mereni betonu: emitory AB, jen A, jen B
 
 # jedna kamera a diagnostika
