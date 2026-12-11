@@ -30,7 +30,7 @@ def parse_args():
     p.add_argument("folder", type=Path)
     p.add_argument("--index", default="", help="indexy paru, napr. 5,6,7, nebo vicesnimkove fity 000-001-002,003-004-005; "
                                               "vychozi: vsechny fit_*.json")
-    p.add_argument("--model", type=Path, default=ROOT / "test_object" / "test_object_model.stl")
+    p.add_argument("--model", type=Path, default=ROOT / "test_object" / "mesh_v2026_osy.stl")
     p.add_argument("--suffix", default="", help="pripona souboru varianty (jako u fit_stl.py)")
     p.add_argument("--model-up", choices=("x", "z"), default="z", help="osa modelu nahoru, vychozi: %(default)s")
     return p.parse_args()

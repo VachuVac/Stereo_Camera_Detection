@@ -42,7 +42,7 @@ def parse_args():
     p.add_argument("--fit-suffix", default="", help="pripona fit_<i><suffix> z fit_stl.py")
     p.add_argument("--fit-suffix-b", help="pripona fitu kamery B, kdyz jsou obe kamery v jedne slozce; vychozi: jako A")
     p.add_argument("--weight-z0", type=float, default=800, help="vychozi: %(default)s")
-    p.add_argument("--model", type=Path, default=F.ROOT / "test_object" / "test_object_model.stl")
+    p.add_argument("--model", type=Path, default=F.ROOT / "test_object" / "mesh_v2026_osy.stl")
     p.add_argument("--samples", type=int, default=40000)
     p.add_argument("--suffix", default="", help="pripona vystupu")
     return p.parse_args()

@@ -132,10 +132,10 @@ def evaluate(folder):
             print(f"  python tools/experimental/fit_stl.py {folder.as_posix()} --serial {s} --index {first} "
                   f"--suffix _{role} --bbox {','.join(str(v) for v in rois[role])} "
                   f"--up={','.join(str(v) for v in up[role])} --model-up z --refine 0 --weight-z0 800 --iso 3,40 "
-                  f"--shifts=-150,-100,-50,0,50,100,150 --zmin {R.ZMIN_MM} --model test_object/test_object_model_735.stl")
+                  f"--shifts=-150,-100,-50,0,50,100,150 --zmin {R.ZMIN_MM} --model test_object/mesh_v2026_osy.stl")
     print(f"  python tools/experimental/fit_2cam.py {folder.as_posix()} {folder.as_posix()} --fit-suffix _A "
           f"--fit-suffix-b _B --index {first} --calib {folder.as_posix()}/results/calib_pair.json "
-          "--model test_object/test_object_model_735.stl")
+          "--model test_object/mesh_v2026_osy.stl")
     return out
 
 

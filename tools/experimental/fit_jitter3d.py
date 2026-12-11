@@ -45,7 +45,7 @@ def parse_args():
     p.add_argument("--zmin", type=float, default=400, help="nejblizsi bod v mm, vychozi: %(default)s")
     p.add_argument("--jump", type=float, default=5.0, help="skokan: rozpeti nad tolik mm, vychozi: %(default)s")
     p.add_argument("--vmax", type=float, default=3.0, help="horni mez barevne skaly sigma [mm], vychozi: %(default)s")
-    p.add_argument("--model", type=Path, default=ROOT / "test_object" / "test_object_model.stl")
+    p.add_argument("--model", type=Path, default=ROOT / "test_object" / "mesh_v2026_osy.stl")
     return p.parse_args()
 
 

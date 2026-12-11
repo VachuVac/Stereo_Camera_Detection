@@ -34,7 +34,7 @@ def parse_args():
     p.add_argument("folder", type=Path)
     p.add_argument("--index", default="0", help="index paru nebo vicesnimkoveho fitu (000-001-002)")
     p.add_argument("--suffix", default="", help="pripona varianty (jako u fit_stl.py)")
-    p.add_argument("--model", type=Path, default=ROOT / "test_object" / "test_object_model.stl")
+    p.add_argument("--model", type=Path, default=ROOT / "test_object" / "mesh_v2026_osy.stl")
     p.add_argument("--grid", type=float, default=4.0, help="zjednoduseni modelu: shlukovani vrcholu v mm")
     return p.parse_args()
 

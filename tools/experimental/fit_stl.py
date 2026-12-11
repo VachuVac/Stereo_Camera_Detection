@@ -53,7 +53,7 @@ def parse_args():
     p.add_argument("--suffix", default="", help="pripona vystupnich souboru (varianty), napr. _w700")
     p.add_argument("--weight-z0", type=float, default=0,
                    help="vaha bodu (z0/Z)^2 podle ocekavaneho sumu (sigma ~ Z^2), z0 v mm; 0 = bez vah, vychozi: %(default)s")
-    p.add_argument("--model", type=Path, default=ROOT / "test_object" / "test_object_model.stl")
+    p.add_argument("--model", type=Path, default=ROOT / "test_object" / "mesh_v2026_osy.stl")
     p.add_argument("--bbox", default="0,0,99999,99999", help="x0,y0,x1,y1 oblast objektu v levem IR")
     p.add_argument("--min-offset", type=float, default=30, help="mm pred rovinou pozadi, vychozi: %(default)s")
     p.add_argument("--model-up", choices=("x", "z"), default="z",

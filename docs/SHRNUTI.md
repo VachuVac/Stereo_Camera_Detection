@@ -3,7 +3,8 @@
 Stav k 2026-12-03. Podrobnosti a data ke každému bodu jsou v [LOG.md](LOG.md), plán v [PLAN.md](PLAN.md), otevřené úkoly v [TASKS.md](TASKS.md). Tento soubor aktualizovat, když se změní některý závěr.
 
 ## Testovací objekt
-- Délka odlitku ~735 mm (model 775 mm, prozatímní `test_object_model_735.stl`). Přesný model se dělá (uživatel 2026-12-11).
+- **Platný model: `test_object/mesh_v2026.stl`** (uživatel 2026-12-11, 266 tis. trojúhelníků; `_10k` a `_1k` jen kdyby byl potřeba výkon). Skripty fitu používají kopii srovnanou do os `mesh_v2026_osy.stl` (`tools/experimental/srovnat_model.py`; originál má délku v ose x a je pootočený o ~0,6°).
+- Rozměry podle modelu: délka mezi čely ~740 mm (s nerovnostmi 744), šířka konců ~152 mm, výška ~99–100 mm, střední část 52 mm. Metrem 2026-12-04 ~735 mm. Starý `test_object_model.stl` (775 mm) i `_735` neplatí: odlitek je kratší na koncích, ne uprostřed, osazení bylo u `_735` až o ~15 mm jinde.
 - **Referenční značky (menší terčíky) jsou nalepené přímo na betonu, vždy po třech. Od středu levé do středu pravé je vždy 42 mm** (uživatel 2026-12-11). Poloha prostřední značky a umístění trojic na odlitku zatím nejsou zapsané.
 
 ## Kamery (K1)
