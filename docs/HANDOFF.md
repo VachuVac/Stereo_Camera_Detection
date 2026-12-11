@@ -1,6 +1,52 @@
 # Předání práce mezi sezeními
 
-Stav k 2026-12-11, 15:30. **Uživatel chce začít od znova: nejdřív kalibrace ChArUco, pak jednotlivá měření** (oddíl 4). Kalibrace nových pevných kamer ještě neexistuje. **Od teď se pracuje jen na notebooku**, viz oddíl 2. **Nová session začíná tady**, pak [SHRNUTI.md](SHRNUTI.md) (co víme), [FIT.md](FIT.md) (jak funguje fit a jak číst grafy), [TASKS.md](TASKS.md) (otevřené úkoly) a horní záznamy [LOG.md](LOG.md). Celý plán: [PLAN.md](PLAN.md). Pravidla pro agenta: [../CLAUDE.md](../CLAUDE.md).
+Stav k 2026-12-11, večer. **Teď se počítá na serveru: vyhodnotit otáčení bloku (série po 10° a video), zadání je v oddílu 0.** Notebook je vypnutý, nic se nesnímá. **Nová session začíná tady**, pak [SHRNUTI.md](SHRNUTI.md) (co víme), [FIT.md](FIT.md) (jak funguje fit a jak číst grafy), [TASKS.md](TASKS.md) (otevřené úkoly) a horní záznamy [LOG.md](LOG.md). Celý plán: [PLAN.md](PLAN.md). Pravidla pro agenta: [../CLAUDE.md](../CLAUDE.md).
+
+## 0. ZADÁNÍ PRO SERVER: otáčení bloku (2026-12-11)
+
+**Co chce uživatel:** vědět, jak dobře fitujeme na sérii po 10°, pak totéž na videu, a obojí porovnat. K tomu grafický výstup: **video s nafitovaným modelem a jednotlivé snímky s modelem na každý frame.** Na době výpočtu nezáleží. Na serveru jsou až 3 grafické karty. Uživatel je pryč: pracovat samostatně, nečekat na potvrzení dílčích kroků.
+
+### Data (nahrává uživatel do `captures/`)
+- **Série, 13 složek:** `20261211_163245_otaceni_0`, `163331_otaceni_10`, `163413_otaceni_20`, `163454_otaceni_30`, `163539_otaceni_40`, `163636_otaceni_50`, `163721_otaceni_60`, `163813_otaceni_-10`, `163852_otaceni_-20`, `163937_otaceni_-30`, `164042_otaceni_-40`, `164120_otaceni_-50`, `164202_otaceni_-60` (všechny s předponou `20261211_`).
+  - V každé: pár 0 a 31 bez emitorů (60 ms, gain 16, `step` = `deska`), mezi nimi 10× AB, 10× A, 10× B (12 ms, gain 16, 360 mW, `step` = `serie`).
+- **Video:** `20261211_170505_video_otaceni`, 1030 párů z každé kamery, 34,4 s, 29,9 FPS, 0 ztracených, emitory AB, pohyb −60 → 60°. První a poslední index jsou jasné páry bez emitorů (`step` = `deska`), mezi nimi `step` = `video`.
+- **Nepoužívat:** `..._160240/160316/160334_otaceni_0` (zkoušky, jiná poloha kamer) a `..._165232_video_zkouska` (bez pohybu).
+- Model `test_object/mesh_v2026_osy.stl` má na serveru být (není v gitu). Před výpočtem zkontrolovat počty souborů: série 129 na složku (32 párů × 4 PNG + `meta.json`), video 4129, bez případné složky `results/`.
+
+### Sestava
+Kamery vedle sebe, blok naležato na otočné stoličce, deska ChArUco A3 (11 × 8 polí po 32 mm) stojí na výšku těsně za blokem a otáčí se s ním. A = 341522302751, B = 342622302764. Úhel ve jméně složky je jen přibližný (kompas, od ruky), **skutečný úhel se bere z desky**. Při videu uživatel stojí za blokem a drží ho rukama.
+
+### Co už je ověřené
+- Mezi sérií a videem se kamery nepohnuly (posun pozadí ≤ 0,16 px), platí jedna kalibrace.
+- Desku vidí: A při −60 až 20°, B při −20 až 60°, **obě jen při −20, −10, 0, 10, 20°**. Z každé z těchto poloh zvlášť vychází vzdálenost kamer 640,7–642,1 mm a úhel 40,96–41,04°. Dřívějších 938 mm je z jiné polohy kamer. Metrem 642 mm ověřeno není.
+- Ve videu **indexy A a B nejsou současné** (B je o ~48 ms jinde). Párovat podle `timestamp_ms`, nejbližší snímek.
+- Šachovnice na snímcích s emitory najít nejde, jen na jasných párech. V jasném páru na začátku videa se nenašla v žádné kameře (proti sérii na −60° téměř stejný pohled, příčina neznámá), na konci ji vidí jen B.
+- `sharp_edges` z `fit_stl.py` na skenu s 266 tis. trojúhelníky pravděpodobně nakreslí změť hran (neověřeno). Na kreslení zkusit obrys modelu nebo `mesh_v2026_10k.stl` srovnaný do os; na fit používat plný model.
+
+### Nástroj: `tools/experimental/otaceni_fit.py`
+**Rozdělaný, nikdy nedoběhl celý.** Ověřená je jen kalibrační část (uložila `results/calib_pair.json`), fit série byl přerušen a sledování videa neběželo ani jednou. Počítat s laděním. Spuštění:
+```
+python tools/experimental/otaceni_fit.py --serie <13 složek, první otaceni_0> --video captures/20261211_170505_video_otaceni
+```
+Pořadí složek: 0, 10 … 60, −10 … −60. Princip: kalibrace ze všech 5 společných poloh desky; při 0° se beton vyřízne ve 3D (před rovinou desky, od horní plochy dolů) a fituje z více startů; další úhly startují z polohy desky; video se sleduje snímek po snímku z předchozí polohy. Fit se dělá z A, z B a společně. `pulky_mm` vyžaduje 6 poloh, takže `v_poradku` v kalibraci bude False i u dobré kalibrace; posoudit podle `vynechana_poloha_mm_st`.
+
+### Úkoly
+1. **Série:** pro každý úhel z fitu AB, A a B: počet bodů, % do 5 mm, RMS, opakovatelnost z 10 párů (mm, °). Úhel z fitu proti úhlu desky. Poloha bloku vůči desce musí být ve všech úhlech stejná, její rozptyl je nejlepší dostupná kontrola přesnosti. Rozdíl polohy z A a z B.
+2. **Porovnat stavy emitorů** AB, jen A, jen B na stejných úhlech (data jsou, skript zatím bere jen AB).
+3. **Video:** totéž pro každý snímek, úhel a poloha v čase. Úhel desky z roviny teček na ní. Šum polohy ve stání (začátek a konec) proti šumu za pohybu. Ověřit, že sledování neuteklo: nezávislý fit několika snímků od nuly, kontrola v obraze.
+4. **Porovnat sérii a video** při stejném skutečném úhlu. Koncový úhel videa zjistit z dat, nemusí být přesně 60° (deska je od B 993 mm, v sérii při 60° 1051 mm).
+5. **Otevřená otázka:** poloha z A a z B se ve zkoušce lišila o 1,1° (2026-12-03 o ~1,4°). Je rozdíl stálý, nebo se mění s úhlem? Stálý ukazuje na kalibraci nebo hloubku kamer, proměnný na fit z málo viditelných ploch.
+6. **Grafika:**
+   - každý snímek videa: A vedle B, zesvětlený IR obraz (jas ~3×), obrys nafitovaného modelu, použité body barevně podle odchylky, v rohu čas, úhel, počet bodů a RMS → PNG do `vystupy/20261211_170505_video_otaceni/snimky/`;
+   - z nich **MP4 v reálné rychlosti (30 FPS)** a ideálně druhé zpomalené, do `vystupy/20261211_170505_video_otaceni/`;
+   - stejné obrázky pro 13 úhlů série, na pozadí jasný pár (beton je na něm dobře vidět);
+   - grafy: úhel z fitu proti úhlu desky, chyba podle úhlu (AB / A / B), RMS a počet bodů podle úhlu, u videa průběh v čase s vloženými body série.
+7. Vykreslené snímky projít očima (začátek, střed, konec, nejhorší RMS), ne jen věřit číslům.
+8. Zapsat do LOG.md (s odkazy na složky), SHRNUTI.md, TASKS.md a commitnout. Uživateli nahoru stručně: jak přesné to je na sérii, jak na videu, co selhává.
+
+**Grafické karty:** současný kód je numpy na CPU a karty nevyužije. Úzká místa jsou hledání teček (~0,8 s na snímek a kameru, dobře se dělí na procesy, `--workers`) a hledání nejbližších bodů modelu ve fitu. Karty použít, jen když to opravdu pomůže; nová závislost patří do `environment.yml`. Nezabírat karty, na kterých běží cizí práce, a neukončovat cizí procesy.
+
+**Meze závěrů:** úhel desky je nezávislá kontrola natočení, ale obě veličiny procházejí stejnými kamerami. Společnou chybu měřítka hloubky tím nepoznáme. Absolutní přesnost tedy tvrdit nelze.
 
 ## 1. O co jde
 
@@ -8,7 +54,7 @@ Na lince pro pražce PKK13 W49 se má poloha pražce (a z ní poloha hmoždinek 
 
 ## 2. Jak pracujeme
 
-- **Jen notebook (rozhodnutí uživatele 2026-12-11).** Notebook u sestavy (Windows, `C:\Users\admin\Desktop\beton_snimani`) snímá i zpracovává, data se nikam nepřenášejí. Server FOTOGRAM-NODE1 (`F:\beton_snimani`) se dál nepoužívá, zůstávají na něm starší data. Kde dokumentace (i CLAUDE.md, oddíl „Dva počítače“) píše „zkopírovat na server“, už to neplatí. Dřívější důvod serveru: zpracování běželo tam, kde agent a všechna data; kamery k němu připojené nebyly.
+- **Notebook snímá, server počítá (uživatel 2026-12-11 večer, mění dopolední rozhodnutí „jen notebook“).** Otáčení bloku se vyhodnocuje na serveru FOTOGRAM-NODE1 (`F:\beton_snimani`), data tam nahrává uživatel. Notebook u sestavy: `C:\Users\admin\Desktop\beton_snimani`. Kamery k serveru připojené nejsou.
 - **Jednorázový přenos server → notebook** (není v gitu): složka `test_object/` (12 MB, hlavně `mesh_v2026.stl` a srovnaný `mesh_v2026_osy.stl`).
 - **Kód přes git:** GitHub `https://github.com/VachuVac/beton_snimani` (soukromý). Commity dělá agent, push uživatel (`git push` nebo Sync ve VS Code). V commitech ani souborech žádné uvádění agenta jako autora (žádné `Co-Authored-By`). Na notebooku zkontrolovat `git config user.name` a `user.email`.
 - **Prostředí:** conda `beton` z `environment.yml` (Python 3.12, pyrealsense2 2.59.1, numpy 2.5.4, opencv 5.0.0, matplotlib pro grafy) ; před spuštěním `conda activate beton`. scipy ani open3d v prostředí nejsou; nová závislost jen přes `environment.yml`.
@@ -42,8 +88,8 @@ Hotovo (detail v SHRNUTI.md a LOG.md):
 - p1 na skutečných kamerách funguje (opravy v LOG 2026-12-11). **p2 a p3 na skutečných kamerách ještě neběžely**, jen se simulovanými; první spuštění je i jejich test.
 - Zkušební data kamer vedle sebe, blok naležato na stoličce (`captures/20261211_150000_viditelnost`): 12 ms, na betonu ~250 teček při AB proti ~140–165 s jedním emitorem. Bez kalibrace, při novém začátku se změří znovu.
 
-### Právě teď: otáčení bloku s deskou za ním
-Série −60 až 60° po 10° je změřená (`p4_otaceni.py`, nevyhodnocená), následuje totéž jako video (`p5_video.py`), pak porovnání. Samostatné p2 zatím není potřeba, kalibrace se spočítá z desky ve všech úhlech. Stav a nesrovnalost 1,1° jsou v LOG.md, další kroky v TASKS.md. Postup níže platí pro varianty bez desky v záběru; `--gain 64` je při současném světle přesvícený, stačí 16.
+### Otáčení bloku s deskou za ním
+Změřeno (série i video), vyhodnocení viz oddíl 0. Postup níže platí pro varianty bez desky v záběru; `--gain 64` je při současném světle přesvícený, stačí 16.
 
 ### Postup pro jedno uspořádání kamer
 | | Příkaz | Co dělá uživatel | Výsledek |
@@ -108,6 +154,7 @@ a `python tools/experimental/fit_compare.py captures/20261202_142250_prazec_sikm
 | `tools/p3_mereni.py` | notebook | **pipeline 3:** beton ve variantách AB/A/B, kontrola pohybu kamer, tečky a šum Z, příkazy fitu | jen simulace |
 | `tools/p4_otaceni.py` | notebook | **pipeline 4:** blok a deska na otočné stoličce, jedno spuštění = jeden úhel | ověřeno 0° |
 | `tools/p5_video.py` | notebook | **pipeline 5:** souvislý záznam otáčeného bloku, obě kamery, 30 FPS, emitory AB | ověřeno bez pohybu |
+| `tools/experimental/otaceni_fit.py` | server | fit bloku v sérii po úhlech a sledování ve videu | **rozdělané**, ověřena jen kalibrace |
 | `tools/calib2cam.py` | notebook | výpočet kalibrace z mnoha poloh desky (společný fit 4 obrazů), jde spustit znovu na uložená data | simulace: 0,04°, 0,3 mm od skutečnosti |
 | `tools/rig2cam.py` | notebook | společné funkce pipeline (setup, tečky v oblasti, posun kamer) | |
 | `tools/capture_2cam.py` | notebook | dvě D457 najednou, emitory AB/A/B/0, série nebo střídání po snímcích, náhled (`a`/`b` emitor, `s` uložit) | ověřeno |

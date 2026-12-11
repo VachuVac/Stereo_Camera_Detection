@@ -17,6 +17,15 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-11 – Video otáčení −60 → 60° změřeno, vyhodnocení přesunuto na server
+- Data: `captures/20261211_170505_video_otaceni`, 1030 párů z každé kamery, 34,4 s, 29,9 FPS, 0 ztracených snímků, emitory AB, 12 ms, gain 16.
+- Kamery se mezi sérií a videem nepohnuly: posun pozadí ≤ 0,16 px (proti `captures/20261211_164202_otaceni_-60`).
+- Kalibrace z jednotlivých poloh desky v sérii (−20 až 20°, desku vidí obě kamery): vzdálenost kamer 640,7–642,1 mm, úhel 40,96–41,04°. Společná kalibrace v `captures/20261211_163245_otaceni_0/results/calib_pair.json`.
+- Fit zatím **není**: výpočet byl na notebooku na přání uživatele zastaven před prvním výsledkem.
+- Rozhodnutí uživatele: spočítat na serveru včetně videa s modelem na každém snímku. Zadání v HANDOFF.md, oddíl 0.
+
+---
+
 ## 2026-12-11 – Otáčení po 10° změřeno (−60 až 60°), příprava videa (p5)
 - Data: 13 složek `captures/20261211_163245_otaceni_0` až `captures/20261211_164202_otaceni_-60`. Uživatel před první z nich **pohnul kamerami**, pak už ne → kalibrace a vzdálenost ze zkoušky v 16:02 pro ně neplatí, spočítat znovu ze všech poloh desky. Desku nevidí kamera A ve 4 a kamera B v jiných 4 měřeních. **Zatím nevyhodnoceno** (uživatel: nejdřív video).
 - Režimy ověřené na kamerách: nejvyšší rozlišení IR i barvy je 1280×800, Y8 při 15 nebo 30 FPS; 1920×1080 D457 nemá.
