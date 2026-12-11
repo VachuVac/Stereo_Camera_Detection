@@ -17,6 +17,15 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-11 – Otáčení po 10° změřeno (−60 až 60°), příprava videa (p5)
+- Data: 13 složek `captures/20261211_163245_otaceni_0` až `captures/20261211_164202_otaceni_-60`. Uživatel před první z nich **pohnul kamerami**, pak už ne → kalibrace a vzdálenost ze zkoušky v 16:02 pro ně neplatí, spočítat znovu ze všech poloh desky. Desku nevidí kamera A ve 4 a kamera B v jiných 4 měřeních. **Zatím nevyhodnoceno** (uživatel: nejdřív video).
+- Režimy ověřené na kamerách: nejvyšší rozlišení IR i barvy je 1280×800, Y8 při 15 nebo 30 FPS; 1920×1080 D457 nemá.
+- Zkouška `tools/p5_video.py` bez pohybu: `captures/20261211_165232_video_zkouska`, 20 s, 600 párů z každé kamery, 29,8 FPS, ztraceny 3 snímky v jedné mezeře (133 ms), ~47 MB/s. Snímek B je v páru o ~33 ms starší než A → při vyhodnocení párovat podle `timestamp_ms`, ne podle indexu.
+- Šachovnici nejde najít na snímcích se zapnutými emitory při 12 ms (zkoušeno na 6 úhlech, nalezena jen ojediněle). Ve videu určit natočení desky z roviny proložené tečkami na ní; šachovnice jen z jasného páru na začátku a na konci.
+- Další krok: video −60 → 60°, pak vyhodnotit obě sady a porovnat.
+
+---
+
 ## 2026-12-11 – Blok na otočné stoličce s deskou ChArUco za ním – zkouška skriptu p4, 0°
 - Sestava: kamery vedle sebe (levá 1330 mm, pravá 1340 mm, vzdálenost ~935 mm, metrem), blok naležato na otočné stoličce, deska A3 stojí na výšku za blokem. Tečky 360 mW, 12 ms, gain 16, AB / A / B po 10 párech; jasný pár bez emitorů 60 ms.
 - Data: `captures/20261211_160240_otaceni_0` (jasný pár gain 64, přesvícený), zkoušky jasu `captures/20261211_160316_otaceni_0` (gain 16) a `captures/20261211_160334_otaceni_0` (gain 32), po 1 páru na stav. Obrázek `vystupy/20261211_160240_otaceni_0/fit_bez_oznaceni.png`.

@@ -43,7 +43,7 @@ Hotovo (detail v SHRNUTI.md a LOG.md):
 - Zkušební data kamer vedle sebe, blok naležato na stoličce (`captures/20261211_150000_viditelnost`): 12 ms, na betonu ~250 teček při AB proti ~140–165 s jedním emitorem. Bez kalibrace, při novém začátku se změří znovu.
 
 ### Právě teď: otáčení bloku s deskou za ním
-Uživatel otáčí stoličku s blokem i deskou po ~10° a na každém úhlu spustí `python tools/p4_otaceni.py <úhel>` (~25 s, nic se neoznačuje). Samostatné p2 zatím není potřeba, kalibrace se spočítá z desky ve všech úhlech. Stav a nesrovnalost 1,1° jsou v LOG.md, další kroky v TASKS.md. Postup níže platí pro varianty bez desky v záběru; `--gain 64` je při současném světle přesvícený, stačí 16.
+Série −60 až 60° po 10° je změřená (`p4_otaceni.py`, nevyhodnocená), následuje totéž jako video (`p5_video.py`), pak porovnání. Samostatné p2 zatím není potřeba, kalibrace se spočítá z desky ve všech úhlech. Stav a nesrovnalost 1,1° jsou v LOG.md, další kroky v TASKS.md. Postup níže platí pro varianty bez desky v záběru; `--gain 64` je při současném světle přesvícený, stačí 16.
 
 ### Postup pro jedno uspořádání kamer
 | | Příkaz | Co dělá uživatel | Výsledek |
@@ -107,6 +107,7 @@ a `python tools/experimental/fit_compare.py captures/20261202_142250_prazec_sikm
 | `tools/p2_kalibrace.py` | notebook | **pipeline 2:** ChArUco A3 (nebo `--board A4`) oběma kamerami, samo ukládá stojící desku, hned spočítá kalibraci | jen simulace |
 | `tools/p3_mereni.py` | notebook | **pipeline 3:** beton ve variantách AB/A/B, kontrola pohybu kamer, tečky a šum Z, příkazy fitu | jen simulace |
 | `tools/p4_otaceni.py` | notebook | **pipeline 4:** blok a deska na otočné stoličce, jedno spuštění = jeden úhel | ověřeno 0° |
+| `tools/p5_video.py` | notebook | **pipeline 5:** souvislý záznam otáčeného bloku, obě kamery, 30 FPS, emitory AB | ověřeno bez pohybu |
 | `tools/calib2cam.py` | notebook | výpočet kalibrace z mnoha poloh desky (společný fit 4 obrazů), jde spustit znovu na uložená data | simulace: 0,04°, 0,3 mm od skutečnosti |
 | `tools/rig2cam.py` | notebook | společné funkce pipeline (setup, tečky v oblasti, posun kamer) | |
 | `tools/capture_2cam.py` | notebook | dvě D457 najednou, emitory AB/A/B/0, série nebo střídání po snímcích, náhled (`a`/`b` emitor, `s` uložit) | ověřeno |
