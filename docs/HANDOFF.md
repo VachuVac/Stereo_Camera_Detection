@@ -4,7 +4,7 @@ Stav k 2026-12-11, večer. **Teď se počítá na serveru: vyhodnotit otáčení
 
 ## 0. ZADÁNÍ PRO SERVER: otáčení bloku (2026-12-11)
 
-> **Stav 2026-12-11 (server):** skripty odladěné (zkušebně se starým modelem 735 mm, výstupy `_m735` nejsou výsledek), 3D body spočítané. **Čeká se na `test_object/mesh_v2026_osy.stl` z notebooku.** Pak: `otaceni_fit.py` (~5 min, příkaz níže), `python tools/experimental/otaceni_grafika.py captures/20261211_163245_otaceni_0 captures/20261211_170505_video_otaceni`, projít snímky, zapsat výsledek. V 5 složkách série (0, 30, 50, 60, −10°) kamery nevidí vzor druhého projektoru, viz LOG.md.
+> **Stav 2026-12-13: vyhodnoceno** s `mesh_v2026` (LOG.md 2026-12-13, SHRNUTI.md). Úhel z fitu proti desce σ 0,07°, video stejně. Otevřené: podélná chyba ±2,7 mm podle strany natočení, nesynchronní projektory. Výstupy `_m735` jsou stará zkouška s neplatným modelem. Další krok navrhne agent uživateli (ověření měřítka hloubky).
 
 **Co chce uživatel:** vědět, jak dobře fitujeme na sérii po 10°, pak totéž na videu, a obojí porovnat. K tomu grafický výstup: **video s nafitovaným modelem a jednotlivé snímky s modelem na každý frame.** Na době výpočtu nezáleží. Na serveru jsou až 3 grafické karty. Uživatel je pryč: pracovat samostatně, nečekat na potvrzení dílčích kroků.
 

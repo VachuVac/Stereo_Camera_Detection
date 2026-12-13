@@ -56,6 +56,14 @@ Stav k 2026-12-03. Podrobnosti a data ke každému bodu jsou v [LOG.md](LOG.md),
 - **„Přeskakování“ teček byla chyba našeho výpočtu středu tečky**, ne kamery: okno 5 × 5 kolem nejjasnějšího pixelu skákalo o 1 px, střed o 0,3–0,6 px v jednom obraze → 20 % teček kolísalo o 5–10 mm mezi snímky. Nový střed (gauss, výchozí): skokanů 4 %, kolísání roste plynule se Z (~0,05 px disparity). Opakovatelnost jednoho snímku 12 ms s vahami: **střed 0,19 mm, natočení 0,08° (1σ), 3σ ≈ 0,6 mm a 0,24°**. Slučování snímků teď nepomáhá viditelně (ověřit delší sérií).
 - Segmentace a fit: `tools/experimental/fit_stl.py`, porovnání poloh `fit_compare.py`, grafy odchylek `fit_residuals.py`, 3D pohled model + body `fit_view3d.py`, kolísání mezi snímky `fit_jitter3d.py`. Obrázky v `vystupy/<měření>/`, referenční pohled `view3d_005_g700`.
 
+### Dvě kamery vedle sebe, blok na otočné stoličce (2026-12-13)
+- Kalibrace z desky ChArUco (5 poloh): reprojekce 0,33 px, stabilní na ≤ 0,13 mm a 0,03°.
+- **Natočení bloku kolem svislé osy z fitu obou kamer souhlasí s deskou: σ 0,07°, nejhůř 0,22° v rozsahu −62 až +57°**, ve videu za pohybu stejně (proti rovině desky ±0,09°). Šum ve stání 0,03° a 0,2 mm, za pohybu 5°/s 0,07° a ≤ 0,5 mm.
+- Jedna kamera stačí, jen když vidí blok zepředu; při ostrém pohledu chyba až 1,8°. Obě kamery dohromady chybu odstraní.
+- Poloha bloku vůči desce: napříč a na výšku σ ~0,5 mm, **podél délky ±2,7 mm podle strany natočení** (nevysvětleno, možná měřítko hloubky 1,0077).
+- Rozdíl polohy z A a z B (2,5–6 mm, náklon do 1,7°) se mění s úhlem, kalibraci tedy nepřipisovat.
+- **Projektory: kamery nejsou synchronizované a druhý vzor vidí jen při vhodném časovém posunu** (|posun| > ~8 ms; v 5 ze 13 spuštění ne). Počet bodů pak klesne na ~2/3, úhel zůstane dobrý.
+
 ## Směr (2026-12-02)
 - Dvě kamery proti sobě na zmenšené maketě rámu, fit 3D skenu objektu, výstup střed díry pro šroub (~5 mm), čas na měření ~30 s. Podrobně PLAN.md 2a.
 - Opakovatelnost jedné kamery (0,19 mm, 0,08°) je hluboko pod 5 mm; rozhoduje přesnost a spojení dvou kamer.
