@@ -386,6 +386,7 @@ def run_series(folders, metas, model, pool, suffix=""):
         row["rovina_desky"] = {r: p and [round(p[0], 2), p[1]] for k_, r in enumerate("AB")
                                for p in [plane_yaw(clouds[0], board, up, normal0, k_)]}
         row["R"], row["t"] = mean["AB"][0].tolist(), mean["AB"][1].tolist()
+        row["poloha"] = {w: {"R": x[0].tolist(), "t": x[1].tolist()} for w, x in mean.items()}
         rows.append(row)
         j = row["AB"]
         print(f"{m['uhel_st']:+4.0f}: deska {row['uhel_deska']:+7.2f} ({row['deska_vidi']:2s})  fit AB {j['uhel']:+7.2f}  A "

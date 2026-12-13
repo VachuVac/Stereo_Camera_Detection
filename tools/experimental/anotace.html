@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Anotace polohy bloku</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.4 system-ui, sans-serif; background: #1c1c1c; color: #ddd; display: flex; height: 100vh; overflow: hidden; }
+  #side { width: 320px; padding: 10px; overflow-y: auto; background: #252525; border-right: 1px solid #333; }
+  #views { flex: 1; display: flex; gap: 4px; padding: 4px; }
+  .view { flex: 1; position: relative; background: #000; }
+  .view canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+  .view .tag { position: absolute; left: 8px; top: 6px; font-weight: 600; font-size: 16px; color: #fff; text-shadow: 0 0 3px #000; pointer-events: none; }
+  h2 { font-size: 14px; margin: 14px 0 6px; color: #fff; }
+  select, button, input { font: inherit; }
+  select { width: 100%; }
+  button { background: #3a3a3a; color: #eee; border: 1px solid #555; border-radius: 3px; padding: 3px 8px; cursor: pointer; }
+  button.on { background: #6a4bd0; border-color: #8c70ff; }
+  table { border-collapse: collapse; width: 100%; }
+  td { padding: 1px 4px; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .muted { color: #999; }
+  .warn { color: #ffb347; }
+  svg text { font: 11px system-ui; cursor: pointer; user-select: none; }
+  kbd { background: #333; border: 1px solid #555; border-radius: 3px; padding: 0 4px; font-size: 11px; }
+</style>
+</head>
+<body>
+<div id="side">
+  <div><b>Snímek</b> <span class="muted" id="frameNo"></span></div>
+  <select id="frame"></select>
+  <div class="muted" id="desc"></div>
+
+  <h2>Roh modelu</h2>
+  <div>
+    <button id="pH" class="on">horní plocha (H)</button>
+    <button id="pD">dolní plocha (D)</button>
+  </div>
+  <svg id="plan" width="300" height="150"></svg>
+  <div>Vybraný roh: <b id="selName"></b> <span class="muted" id="selState"></span></div>
+  <div class="muted">Klikni roh na schématu, pak jeho polohu v obraze A i B (stačí, kde je vidět). Při pohledu shora je délka bloku vodorovně, čísla jdou kolem obrysu.</div>
+
+  <h2>Zobrazení</h2>
+  <div>
+    <button id="tFit" class="on">fit (M)</button>
+    <button id="tLab" class="on">popisky (L)</button>
+    <button id="tAnn" class="on">anotace</button>
+  </div>
+  <div style="margin-top:6px">Jas <input type="range" id="bright" min="0.5" max="5" step="0.1" style="width:180px"></div>
+  <div class="muted"><span style="color:#ffd400">■</span> fit &nbsp; <span style="color:#ff4dff">■</span> poloha z anotace &nbsp; <span style="color:#00e5ff">+</span> klik, <span style="color:#ff5050">—</span> chyba kliku</div>
+
+  <h2>Výsledek na tomto snímku</h2>
+  <div id="result" class="muted">Potřeba aspoň 4 kliky (nejlépe 6+ v obou kamerách).</div>
+
+  <h2>Uložení</h2>
+  <div>
+    <button id="save">Uložit JSON</button>
+    <button id="load">Načíst JSON</button>
+    <input type="file" id="file" accept=".json" style="display:none">
+    <button id="clear">Smazat snímek</button>
+  </div>
+  <div class="muted" style="margin-top:4px">Anotace se ukládá průběžně v prohlížeči. „Uložit JSON“ stáhne <code>anotace.json</code>, ten přesunout do <code>vystupy/anotace/</code> a spustit <code>anotace.py porovnej</code>.</div>
+
+  <h2>Ovládání</h2>
+  <div class="muted">levý klik = umístit vybraný roh<br>tažení / pravé tlačítko = posun, kolečko = zoom<br>
+    <kbd>Del</kbd> smazat vybraný roh v kameře pod myší<br><kbd>N</kbd>/<kbd>P</kbd> další / předchozí snímek<br>
+    <kbd>Tab</kbd> další roh, <kbd>F</kbd> přiblížit na blok</div>
+</div>
+<div id="views">
+  <div class="view"><canvas id="cA"></canvas><div class="tag">A</div></div>
+  <div class="view"><canvas id="cB"></canvas><div class="tag">B</div></div>
+</div>
+<script>
+const DATA = /*DATA*/null;
+const G = DATA.geometrie, CAM = DATA.kamery;
+const Rc = DATA.kalibrace.R, tc = DATA.kalibrace.t;
+const KEY = "anotace_" + DATA.model;
+const NC = Object.keys(G.rohy).length / 2;
+
+// ---------- matice ----------
+const T = m => [[m[0][0], m[1][0], m[2][0]], [m[0][1], m[1][1], m[2][1]], [m[0][2], m[1][2], m[2][2]]];
+const mm = (a, b) => a.map(r => [0, 1, 2].map(j => r[0] * b[0][j] + r[1] * b[1][j] + r[2] * b[2][j]));
+const mv = (a, v) => a.map(r => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+const add = (a, b) => a.map((x, i) => x + b[i]);
+const sub = (a, b) => a.map((x, i) => x - b[i]);
+function rod(w) {
+  const th = Math.hypot(...w);
+  if (th < 1e-12) return [[1, -w[2], w[1]], [w[2], 1, -w[0]], [-w[1], w[0], 1]];
+  const k = w.map(x => x / th), c = Math.cos(th), s = Math.sin(th), C = 1 - c;
+  return [[c + k[0] * k[0] * C, k[0] * k[1] * C - k[2] * s, k[0] * k[2] * C + k[1] * s],
+          [k[1] * k[0] * C + k[2] * s, c + k[1] * k[1] * C, k[1] * k[2] * C - k[0] * s],
+          [k[2] * k[0] * C - k[1] * s, k[2] * k[1] * C + k[0] * s, c + k[2] * k[2] * C]];
+}
+function logR(R) {
+  const a = Math.acos(Math.max(-1, Math.min(1, (R[0][0] + R[1][1] + R[2][2] - 1) / 2)));
+  if (a < 1e-9) return [0, 0, 0];
+  const f = a / (2 * Math.sin(a));
+  return [(R[2][1] - R[1][2]) * f, (R[0][2] - R[2][0]) * f, (R[1][0] - R[0][1]) * f];
+}
+const RcT = T(Rc);
+function project(R, t, P, cam) {            // bod modelu -> px (OpenCV: stred pixelu = cele cislo)
+  let X = add(mv(R, P), t);
+  if (cam === "B") X = mv(RcT, sub(X, tc));
+  if (X[2] <= 1) return null;
+  const k = CAM[cam];
+  return [k.fx * X[0] / X[2] + k.cx, k.fx * X[1] / X[2] + k.cy];
+}
+
+// ---------- stav ----------
+let ann = JSON.parse(localStorage.getItem(KEY) || "{}");
+let cur = 0, prefix = "H", sel = "H1", hover = "A";
+let show = {fit: true, lab: true, ann: true};
+const views = {A: {}, B: {}};
+const imgs = {};
+const solved = {};
+function frame() { return DATA.snimky[cur]; }
+function clicks() { return ann[frame().id] || (ann[frame().id] = []); }
+function store() { localStorage.setItem(KEY, JSON.stringify(ann)); }
+
+// ---------- reseni polohy (LM) ----------
+function solve(fr) {
+  const cl = ann[fr.id] || [];
+  if (cl.length < 4) return null;
+  const R0 = fr.fit.AB.R, t0 = fr.fit.AB.t;
+  const res = x => {
+    const R = mm(rod(x.slice(0, 3)), R0), t = add(t0, x.slice(3));
+    const r = [];
+    for (const c of cl) { const p = project(R, t, G.rohy[c.roh], c.kamera); r.push(p[0] - c.uv[0], p[1] - c.uv[1]); }
+    return r;
+  };
+  const ss = r => r.reduce((s, v) => s + v * v, 0);
+  let x = [0, 0, 0, 0, 0, 0], lam = 1e-3;
+  for (let it = 0; it < 100; it++) {
+    const r = res(x), J = [];
+    for (let j = 0; j < 6; j++) { const e = x.slice(); e[j] += 1e-6; const rj = res(e); J.push(rj.map((v, i) => (v - r[i]) / 1e-6)); }
+    const A = [...Array(6)].map((_, i) => [...Array(6)].map((_, j) => J[i].reduce((s, v, k) => s + v * J[j][k], 0)));
+    const g = J.map(c => c.reduce((s, v, k) => s + v * r[k], 0));
+    const M = A.map((row, i) => row.map((v, j) => v + (i === j ? lam * A[i][i] : 0)));
+    const dx = gauss(M, g.map(v => -v));
+    const xn = x.map((v, i) => v + dx[i]);
+    if (ss(res(xn)) < ss(r)) { x = xn; lam /= 3; if (Math.max(...dx.map(Math.abs)) < 1e-9) break; } else lam *= 5;
+  }
+  const r = res(x);
+  const R = mm(rod(x.slice(0, 3)), R0), t = add(t0, x.slice(3));
+  const per = cl.map((c, i) => Math.hypot(r[2 * i], r[2 * i + 1]));
+  return {R, t, per, rms: Math.sqrt(ss(r) / Math.max(1, 2 * cl.length - 6))};
+}
+function gauss(A, b) {
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for (let i = 0; i < n; i++) {
+    let p = i; for (let k = i + 1; k < n; k++) if (Math.abs(M[k][i]) > Math.abs(M[p][i])) p = k;
+    [M[i], M[p]] = [M[p], M[i]];
+    for (let k = i + 1; k < n; k++) { const f = M[k][i] / M[i][i]; for (let j = i; j <= n; j++) M[k][j] -= f * M[i][j]; }
+  }
+  const x = Array(n).fill(0);
+  for (let i = n - 1; i >= 0; i--) { let s = M[i][n]; for (let j = i + 1; j < n; j++) s -= M[i][j] * x[j]; x[i] = s / M[i][i]; }
+  return x;
+}
+function diff(a, f) {                       // fit minus anotace v osach bloku z anotace
+  const d = mv(T(a.R), sub(f.t, a.t)), rel = mm(T(a.R), f.R), w = logR(rel).map(v => v * 180 / Math.PI);
+  return {d, w, ang: Math.hypot(...w)};
+}
+
+// ---------- kresleni ----------
+function edges() {                          // useky modelu: horni a dolni obrys, svisle hrany v rozich
+  const o = G.obrys, out = [];
+  for (const [z, dash] of [[G.z_horni, false], [G.z_dolni, true]])
+    for (let i = 0; i < o.length; i++) out.push([[...o[i], z], [...o[(i + 1) % o.length], z], dash]);
+  for (let i = 1; i <= NC; i++) out.push([G.rohy["H" + i], G.rohy["D" + i], false]);
+  return out;
+}
+const EDGES = edges();
+function toCanvas(v, p) { return [(p[0] + 0.5 - v.ox) * v.zoom, (p[1] + 0.5 - v.oy) * v.zoom]; }
+function toImage(v, x, y) { return [x / v.zoom + v.ox - 0.5, y / v.zoom + v.oy - 0.5]; }
+
+function drawModel(ctx, v, cam, R, t, color, labels) {
+  ctx.strokeStyle = color; ctx.lineWidth = 1.2;
+  for (const [a, b, dash] of EDGES) {
+    const p = project(R, t, a, cam), q = project(R, t, b, cam);
+    if (!p || !q) continue;
+    ctx.setLineDash(dash ? [5, 4] : []);
+    ctx.beginPath(); ctx.moveTo(...toCanvas(v, p)); ctx.lineTo(...toCanvas(v, q)); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  if (!labels) return;
+  ctx.font = "12px system-ui"; ctx.fillStyle = color;
+  for (const [k, P] of Object.entries(G.rohy)) {
+    const p = project(R, t, P, cam); if (!p) continue;
+    const [x, y] = toCanvas(v, p);
+    ctx.beginPath(); ctx.arc(x, y, k === sel ? 4 : 2, 0, 7); ctx.fill();
+    if (k === sel || k[0] === prefix) ctx.fillText(k, x + 5, y - 4);
+  }
+}
+
+function draw(cam) {
+  const c = document.getElementById("c" + cam), v = views[cam], ctx = c.getContext("2d");
+  const w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h);
+  const img = imgs[frame().id + cam];
+  if (img && img.complete) {
+    ctx.imageSmoothingEnabled = v.zoom < 2;
+    ctx.filter = `brightness(${frame().jasUser || frame().jas})`;
+    ctx.setTransform(v.zoom, 0, 0, v.zoom, -v.ox * v.zoom, -v.oy * v.zoom);
+    ctx.drawImage(img, 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.filter = "none";
+  }
+  const fr = frame(), s = solved[fr.id];
+  if (show.fit) drawModel(ctx, v, cam, fr.fit.AB.R, fr.fit.AB.t, "#ffd400", show.lab);
+  if (show.ann && s) drawModel(ctx, v, cam, s.R, s.t, "#ff4dff", false);
+  ctx.font = "bold 12px system-ui";
+  clicks().forEach((c, i) => {
+    if (c.kamera !== cam) return;
+    const [x, y] = toCanvas(v, c.uv);
+    if (s) {
+      const p = project(s.R, s.t, G.rohy[c.roh], cam);
+      const [px, py] = toCanvas(v, p);
+      ctx.strokeStyle = "#ff5050"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(px, py); ctx.stroke();
+    }
+    ctx.strokeStyle = c.roh === sel ? "#ffffff" : "#00e5ff"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(x - 8, y); ctx.lineTo(x + 8, y); ctx.moveTo(x, y - 8); ctx.lineTo(x, y + 8); ctx.stroke();
+    ctx.fillStyle = "#00e5ff"; ctx.fillText(c.roh + (s ? ` ${s.per[i].toFixed(1)}px` : ""), x + 6, y + 14);
+  });
+}
+function redraw() { draw("A"); draw("B"); }
+
+// ---------- schema rohu ----------
+function plan() {
+  const svg = document.getElementById("plan"), o = G.obrys;
+  const xs = o.map(p => p[1]), ys = o.map(p => p[0]);
+  const sx = 250 / (Math.max(...xs) - Math.min(...xs)), x0 = Math.min(...xs);
+  const y0 = Math.min(...ys), sy = sx;
+  const P = (x, y) => [25 + (y - x0) * sx, 75 - (x - (y0 + Math.max(...ys)) / 2) * sy];   // delka vodorovne
+  let s = `<polygon points="${o.map(p => P(p[0], p[1]).join(",")).join(" ")}" fill="#3b3b3b" stroke="#888"/>`;
+  const cl = clicks();
+  for (let i = 1; i <= NC; i++) {
+    const k = prefix + i, [x, y] = P(G.rohy[k][0], G.rohy[k][1]);
+    const inA = cl.some(c => c.roh === k && c.kamera === "A"), inB = cl.some(c => c.roh === k && c.kamera === "B");
+    const col = k === sel ? "#ff4dff" : (inA && inB ? "#5fd35f" : inA || inB ? "#d3c25f" : "#ccc");
+    const dx = x < 150 ? -4 : 4, dy = y < 75 ? -6 : 14;
+    s += `<circle cx="${x}" cy="${y}" r="${k === sel ? 5 : 3.5}" fill="${col}" data-k="${k}"/>`;
+    s += `<text x="${x + dx}" y="${y + dy}" fill="${col}" text-anchor="${x < 150 ? "end" : "start"}" data-k="${k}">${i}</text>`;
+  }
+  svg.innerHTML = s;
+  svg.querySelectorAll("[data-k]").forEach(e => e.onclick = () => select(e.dataset.k));
+  document.getElementById("selName").textContent = sel;
+  const st = ["A", "B"].filter(cam => cl.some(c => c.roh === sel && c.kamera === cam));
+  document.getElementById("selState").textContent = st.length ? `(kliknuto v ${st.join(", ")})` : "";
+}
+function select(k) { sel = k; prefix = k[0]; setPrefixButtons(); plan(); redraw(); }
+function setPrefixButtons() {
+  document.getElementById("pH").classList.toggle("on", prefix === "H");
+  document.getElementById("pD").classList.toggle("on", prefix === "D");
+}
+
+// ---------- vysledek ----------
+function update() {
+  const fr = frame();
+  solved[fr.id] = solve(fr);
+  store(); plan(); redraw();
+  const s = solved[fr.id], el = document.getElementById("result"), cl = clicks();
+  const nA = cl.filter(c => c.kamera === "A").length, nB = cl.length - nA;
+  if (!s) { el.innerHTML = `<span class="muted">Kliků ${cl.length} (A ${nA}, B ${nB}), potřeba aspoň 4.</span>`; return; }
+  let h = `<div>Kliků ${cl.length} (A ${nA}, B ${nB}), chyba kliků RMS <b>${s.rms.toFixed(2)} px</b>` +
+    (nA === 0 || nB === 0 ? ` <span class="warn">jen jedna kamera: hloubka slabě určená</span>` : "") + `</div>`;
+  h += `<table><tr><td></td><td class="n">napříč</td><td class="n">podél</td><td class="n">výška</td><td class="n">stočení</td><td class="n">celkem</td></tr>`;
+  for (const [w, f] of Object.entries(fr.fit)) {
+    const d = diff(s, f);
+    h += `<tr><td>fit ${w}</td>${d.d.map(v => `<td class="n">${v >= 0 ? "+" : ""}${v.toFixed(1)}</td>`).join("")}` +
+      `<td class="n">${d.w[2] >= 0 ? "+" : ""}${d.w[2].toFixed(2)}°</td><td class="n">${d.ang.toFixed(2)}°</td></tr>`;
+  }
+  el.innerHTML = h + `</table><div class="muted">fit − anotace, mm v osách bloku; stočení = kolem svislé osy bloku</div>`;
+}
+
+// ---------- snimky ----------
+function fitView(cam, onBlock) {
+  const c = document.getElementById("c" + cam), v = views[cam], w = c.clientWidth, h = c.clientHeight;
+  if (!onBlock) { v.zoom = Math.min(w / 1280, h / 800); v.ox = -(w / v.zoom - 1280) / 2; v.oy = -(h / v.zoom - 800) / 2; return; }
+  const fr = frame(), R = (solved[fr.id] || fr.fit.AB).R, t = (solved[fr.id] || fr.fit.AB).t;
+  const ps = Object.values(G.rohy).map(P => project(R, t, P, cam)).filter(Boolean);
+  const x0 = Math.min(...ps.map(p => p[0])) - 40, x1 = Math.max(...ps.map(p => p[0])) + 40;
+  const y0 = Math.min(...ps.map(p => p[1])) - 40, y1 = Math.max(...ps.map(p => p[1])) + 40;
+  v.zoom = Math.min(w / (x1 - x0), h / (y1 - y0));
+  v.ox = (x0 + x1) / 2 - w / v.zoom / 2; v.oy = (y0 + y1) / 2 - h / v.zoom / 2;
+}
+function setFrame(i) {
+  cur = (i + DATA.snimky.length) % DATA.snimky.length;
+  const fr = frame();
+  document.getElementById("frame").value = cur;
+  document.getElementById("frameNo").textContent = `${cur + 1} / ${DATA.snimky.length}`;
+  document.getElementById("desc").textContent = fr.popis;
+  document.getElementById("bright").value = fr.jasUser || fr.jas;
+  for (const cam of ["A", "B"]) {
+    const key = fr.id + cam;
+    if (!imgs[key]) { imgs[key] = new Image(); imgs[key].onload = redraw; imgs[key].src = fr.img[cam]; }
+    fitView(cam, true);
+  }
+  update();
+}
+const sel_ = document.getElementById("frame");
+DATA.snimky.forEach((f, i) => {
+  const o = document.createElement("option"); o.value = i; o.textContent = f.id; sel_.appendChild(o);
+});
+sel_.onchange = () => setFrame(+sel_.value);
+function frameLabels() {
+  [...sel_.options].forEach((o, i) => { const n = (ann[DATA.snimky[i].id] || []).length; o.textContent = DATA.snimky[i].id + (n ? `  (${n} kliků)` : ""); });
+}
+
+// ---------- mys a klavesy ----------
+for (const cam of ["A", "B"]) {
+  const c = document.getElementById("c" + cam), v = views[cam];
+  let drag = null;
+  c.oncontextmenu = e => e.preventDefault();
+  c.onmousedown = e => { drag = {x: e.offsetX, y: e.offsetY, ox: v.ox, oy: v.oy, moved: false, btn: e.button}; };
+  c.onmousemove = e => {
+    hover = cam;
+    if (!drag) return;
+    const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y;
+    if (Math.hypot(dx, dy) > 4) drag.moved = true;
+    if (drag.moved) { v.ox = drag.ox - dx / v.zoom; v.oy = drag.oy - dy / v.zoom; draw(cam); }
+  };
+  c.onmouseup = e => {
+    if (drag && !drag.moved && drag.btn === 0) {
+      const cl = clicks(), uv = toImage(v, e.offsetX, e.offsetY);
+      const i = cl.findIndex(k => k.roh === sel && k.kamera === cam);
+      const rec = {roh: sel, kamera: cam, uv: uv.map(x => Math.round(x * 100) / 100)};
+      if (i >= 0) cl[i] = rec; else cl.push(rec);
+      update(); frameLabels();
+    }
+    drag = null;
+  };
+  c.onmouseleave = () => { drag = null; };
+  c.onwheel = e => {
+    e.preventDefault();
+    const [u, w] = [e.offsetX / v.zoom + v.ox, e.offsetY / v.zoom + v.oy];
+    v.zoom *= Math.exp(-e.deltaY * 0.0015);
+    v.zoom = Math.max(0.2, Math.min(40, v.zoom));
+    v.ox = u - e.offsetX / v.zoom; v.oy = w - e.offsetY / v.zoom;
+    draw(cam);
+  };
+}
+document.onkeydown = e => {
+  if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  const k = e.key.toLowerCase();
+  if (k === "delete" || k === "backspace") {
+    const cl = clicks(), i = cl.findIndex(c => c.roh === sel && c.kamera === hover);
+    if (i >= 0) { cl.splice(i, 1); update(); frameLabels(); }
+  } else if (k === "n") setFrame(cur + 1);
+  else if (k === "p") setFrame(cur - 1);
+  else if (k === "m") toggle("fit");
+  else if (k === "l") toggle("lab");
+  else if (k === "f") { fitView("A", true); fitView("B", true); redraw(); }
+  else if (k === "tab") {
+    e.preventDefault();
+    const n = (+sel.slice(1) + (e.shiftKey ? NC - 2 : 0)) % NC + 1;
+    select(prefix + n);
+  } else if (k === "h" || k === "d") { prefix = k.toUpperCase(); select(prefix + sel.slice(1)); }
+};
+function toggle(what) {
+  show[what] = !show[what];
+  document.getElementById({fit: "tFit", lab: "tLab", ann: "tAnn"}[what]).classList.toggle("on", show[what]);
+  redraw();
+}
+document.getElementById("tFit").onclick = () => toggle("fit");
+document.getElementById("tLab").onclick = () => toggle("lab");
+document.getElementById("tAnn").onclick = () => toggle("ann");
+document.getElementById("pH").onclick = () => select("H" + sel.slice(1));
+document.getElementById("pD").onclick = () => select("D" + sel.slice(1));
+document.getElementById("bright").oninput = e => { frame().jasUser = +e.target.value; redraw(); };
+document.getElementById("clear").onclick = () => {
+  if (confirm("Smazat všechny kliky na tomto snímku?")) { ann[frame().id] = []; update(); frameLabels(); }
+};
+document.getElementById("save").onclick = () => {
+  const out = {model: DATA.model, geometrie: G, kamery: CAM, kalibrace: DATA.kalibrace,
+               snimky: DATA.snimky.map(f => ({id: f.id, zdroj: f.zdroj, index: f.index, fit: f.fit, kliky: ann[f.id] || []}))};
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], {type: "application/json"}));
+  a.download = "anotace.json"; a.click();
+};
+document.getElementById("load").onclick = () => document.getElementById("file").click();
+document.getElementById("file").onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  f.text().then(t => {
+    const d = JSON.parse(t);
+    for (const s of d.snimky) if (s.kliky && s.kliky.length) ann[s.id] = s.kliky;
+    store(); frameLabels(); setFrame(cur);
+  });
+};
+window.onresize = redraw;
+frameLabels();
+setFrame(0);
+</script>
+</body>
+</html>

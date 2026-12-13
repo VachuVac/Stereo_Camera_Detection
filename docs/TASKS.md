@@ -72,6 +72,7 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 - [ ] **Teď: od znova** (postup v [HANDOFF.md](HANDOFF.md) oddíl 4): nejdřív kalibrace p2 deskou ChArUco, pak p1 a p3 pro jednotlivé varianty
 - [x] p3: kontrola pohybu kamer snímá s expozicí a gainem referenčního snímku z p2 (2026-12-11, na kamerách neověřeno)
 - [x] Otáčení bloku na stoličce (série po 10° a video): úhel z fitu proti desce σ 0,07° (LOG.md 2026-12-13)
+- [ ] **Ruční anotace polohy bloku (uživatel 2026-12-13):** `vystupy/anotace/index.html`, naklikat rohy na 13 jasných párech série a 7 snímcích videa, pak `anotace.py porovnej` → systematická chyba fitu proti obrazu (nezávislé na hloubce z teček)
 - [ ] Podélná chyba polohy bloku ±2,7 mm podle strany natočení: ověřit měřítko hloubky (deska v několika vzdálenostech, metrem změřená délka)
 - [ ] Synchronizace projektorů / kamer: druhý vzor je vidět jen při vhodném časovém posunu kamer; hlídat posun při snímání nebo kamery synchronizovat (LOG.md 2026-12-11)
 - [ ] Vyříznutí betonu ve 3D podle desky a podlahy + fit převést do `tools/experimental/` (zatím jednorázový výpočet)

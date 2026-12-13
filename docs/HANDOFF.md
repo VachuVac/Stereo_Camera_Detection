@@ -157,6 +157,7 @@ a `python tools/experimental/fit_compare.py captures/20261202_142250_prazec_sikm
 | `tools/p4_otaceni.py` | notebook | **pipeline 4:** blok a deska na otočné stoličce, jedno spuštění = jeden úhel | ověřeno 0° |
 | `tools/p5_video.py` | notebook | **pipeline 5:** souvislý záznam otáčeného bloku, obě kamery, 30 FPS, emitory AB | ověřeno bez pohybu |
 | `tools/experimental/otaceni_fit.py` | server | fit bloku v sérii po úhlech a sledování ve videu | doběhl celý, jen se zkušebním modelem |
+| `tools/experimental/anotace.py` + `anotace.html` | server | ruční anotace rohů bloku v obou kamerách (HTML v `vystupy/anotace/`), poloha modelu jen z 2D kliků, porovnání s fitem (`porovnej`) | ověřeno na umělých klicích (0,7 px → ~0,4 mm, 0,08°), skutečná anotace zatím není |
 | `tools/experimental/otaceni_grafika.py` | server | snímky a MP4 s modelem, grafy série a videa | ověřeno na zkušebním modelu |
 | `tools/calib2cam.py` | notebook | výpočet kalibrace z mnoha poloh desky (společný fit 4 obrazů), jde spustit znovu na uložená data | simulace: 0,04°, 0,3 mm od skutečnosti |
 | `tools/rig2cam.py` | notebook | společné funkce pipeline (setup, tečky v oblasti, posun kamer) | |
