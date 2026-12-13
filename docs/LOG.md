@@ -26,11 +26,11 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 - **Úhel v názvu složky má opačné znaménko než úhel z fitu a desky** (složka +60 → −62,3°). Kompas od ruky se od desky liší až o 5,3°, proto se vše porovnává s deskou.
 
 **Série (body obou kamer, oba emitory zapnuté, 13 úhlů −62 až +57°):**
-- **Úhel z fitu proti desce ChArUco: průměr +0,06°, σ 0,07°, nejhůř 0,22°.** Jen kamera B: σ 0,07°, nejhůř 0,20°. Jen kamera A: dobře do +48° (≤ 0,36°), při −55° a −62° (deska natočená od A) **−1,8°**, tam A vidí blok jen z ostrého úhlu (109–118 bodů).
+- **Úhel z fitu proti desce ChArUco: průměr +0,06°, σ 0,07°, nejhůř 0,22°.** Jen kamera B: σ 0,07°, nejhůř 0,20°. Jen kamera A: ≤ 0,36° kromě −62° (deska natočená od A), tam **−1,8°**: A vidí blok jen z ostrého úhlu (109 bodů, opakovatelnost 1,9 mm / 0,46°).
 - 264–482 bodů na betonu, 87–95 % do 5 mm, RMS 2,0–2,3 mm. Opakovatelnost z 10 párů: střed 0,21–0,81 mm, natočení 0,08–0,27° (1σ).
 - Poloha bloku vůči desce přes všechny úhly: napříč σ 0,47 mm, na výšku 0,40 mm, **podél délky σ 1,9 mm (−2,7 až +2,7 mm), soustavně podle strany natočení** (kladné úhly −, záporné +). Možná příčina: měřítko hloubky (deska 1,0077, tj. ~2,8 mm na 370 mm k čelu), neověřeno.
-- Rozdíl poloh z A a z B: 2,5–6,4 mm a 0,1–1,7° (při −62°: 10,9 mm, 2,1°). Rozdíl natočení kolem svislé osy je ≤ 0,3° (kromě −55/−62°), zbytek je náklon. **Rozdíl není stálý, mění se s úhlem** → spíš fit z málo viditelných ploch než kalibrace.
-- Emitory (body z obou kamer): jen B svítí → úhel σ 0,13°; jen A svítí → stejné selhání jako kamera A při −55/−62°, jinak ≤ 0,37°. V 5 složkách (názvy 0, −10, 30, 50, 60; deska 0, +12, −29, −55, −62°) kamery vzor druhého projektoru nevidí (záznam níže), tam je „AB“ ve skutečnosti každá kamera se svým projektorem; i tak vychází úhel do 0,17° od desky.
+- Rozdíl poloh z A a z B: 2,5–6,4 mm a 0,1–1,7° (při −62°: 10,9 mm, 2,1°). Rozdíl natočení kolem svislé osy je ≤ 0,3° (kromě −62°), zbytek je náklon. **Rozdíl není stálý, mění se s úhlem** → spíš fit z málo viditelných ploch než kalibrace.
+- Emitory (body z obou kamer): jen B svítí → úhel σ 0,13°; jen A svítí → stejné selhání jako kamera A při −62°, jinak ≤ 0,37°. Jen B svítí při +57°: opakovatelnost středu 5,4 mm (jinak ≤ 1,6 mm), úhel v pořádku. V 5 složkách (názvy 0, −10, 30, 50, 60; deska 0, +12, −29, −55, −62°) kamery vzor druhého projektoru nevidí (záznam níže), tam je „AB“ ve skutečnosti každá kamera se svým projektorem; i tak vychází úhel do 0,17° od desky.
 
 **Video (−60 → +57° za 34 s, 1030 snímků):**
 - Sledování bez ztráty; fit od nuly na 12 snímcích dal tutéž polohu (≤ 0,5 mm, ≤ 0,05°). 358–542 bodů, 85–97 % do 5 mm, RMS 1,7–2,4 mm.
@@ -40,6 +40,7 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 - Koncový úhel videa −60,1° (fit), deska z B −60,5°; v sérii „60“ bylo −62,3°.
 - Stolička se mezi sérií a videem posunula (~60 mm), kamery ne.
 
+- Vykreslené snímky prohlédnuté (začátek, střed, konec videa, nejhorší RMS snímek 16, série −62°): obrys modelu sedí na betonu v obou kamerách, body barevně bez soustavného vzoru.
 - Hodnocení: **splněno pro natočení:** s oběma kamerami souhlasí fit s deskou na 0,1° (σ), nejhůř 0,22°, v sérii i ve videu. Jedna kamera samotná selhává, když vidí blok z ostrého úhlu. Poloha podél délky má soustavnou chybu ±2,7 mm podle strany natočení, příčina neznámá. Absolutní přesnost tvrdit nelze (deska i fit procházejí stejnými kamerami, společnou chybu měřítka to neodhalí).
 - Další krok: navrhnout uživateli ověření měřítka hloubky (deska v několika vzdálenostech, změřená délka) a podélné chyby.
 
