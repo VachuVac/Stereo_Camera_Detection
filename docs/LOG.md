@@ -17,6 +17,22 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-13 – Fit proti obrazu: ruční anotace rohů a dorovnání na hrany (série 0° a −62°)
+- Data: jasné páry bez emitorů `captures/20261211_163245_otaceni_0` (index 0, deska 0°) a `captures/20261211_163721_otaceni_60` (deska −62,3°). Anotace uživatele `vystupy/anotace/anotace.json` (22 a 25 kliků v A i B), výsledky `vystupy/anotace/porovnani.json`, `vystupy/anotace/hrany.json`, obrázky `vystupy/anotace/hrany_serie_*.png`.
+- Metoda: obě reference jsou nezávislé na hloubce z teček, jen 2D obraz + intrinsiky + kalibrace A–B. Kliky: poloha modelu z rohů (`anotace.py porovnej`), chyba kliků 1,1 px (1 px ≈ 1,8 mm). Hrany: poloha z ~2 800–3 300 bodů hran v obou kamerách (`anotace_hrany.py`), zbytek 1,4 px; start z kliků i z fitu dá stejnou polohu. Hrany z jediné kamery nemají určenou hloubku (6–15 mm), nepoužívat.
+- Průměrná / největší vzdálenost 24 rohů modelu mezi dvěma polohami (mm):
+
+  | snímek | fit − kliky | fit − hrany | kliky − hrany |
+  |---|---|---|---|
+  | 0° | 3,4 / 5,7 | 3,9 / 6,1 | 3,0 / 4,7 |
+  | −62° | 2,6 / 4,5 | 2,9 / 3,8 | 1,5 / 2,0 |
+
+- Ve složkách (fit − kliky; fit − hrany): stočení −0,23°; −0,32° (0°) a −0,02°; 0,00° (−62°). Střed do 2,2 mm ve všech osách. **Náklon kolem příčné osy +0,48; +0,62° (0°) a +0,37; +0,21° (−62°)**, tj. fit má jeden konec bloku o ~2–4 mm výš než obraz, shodně proti oběma referencím. Náklon kolem dlouhé osy se mezi metodami liší až o 1,2° (kliky − hrany 0°: +1,15°), z obrazu je určený slabě.
+- Hodnocení: na 0° se obě obrazové reference shodují jen na ~3 mm (průměr rohů), fit je od nich 3,4–3,9 mm. Z obrazu 1280 × 800 tedy přesnost fitu lépe než ~3 mm zatím ověřit nejde. Soustavný je jen náklon fitu kolem příčné osy ~0,2–0,6° (konec o 2–4 mm). Jen 2 snímky.
+- Další krok: anotovat další úhly; hrany proti bílé desce mají malý kontrast, zvážit jejich vyřazení. Návrh na ověření měřítka hloubky trvá.
+
+---
+
 ## 2026-12-13 – Otáčení bloku: vyhodnocení série po 10° a videa s modelem `mesh_v2026`
 - Sestava: kamery vedle sebe (vzdálenost 641,7 mm z desky, úhel 41,0°), blok naležato na otočné stoličce, deska ChArUco A3 za ním; 12 ms, gain 16, 360 mW. Série: 10 párů AB, 10 A, 10 B na úhel; video 30 FPS, emitory AB.
 - Data: série `captures/20261211_163245_otaceni_0` … `captures/20261211_164202_otaceni_-60`, video `captures/20261211_170505_video_otaceni`. Čísla: `captures/20261211_163245_otaceni_0/results/otaceni.json`, `captures/20261211_170505_video_otaceni/results/otaceni_video.json`. Obrázky: `vystupy/20261211_163245_otaceni_0/` (`uhel_*.png`, `graf_uhly.png`), `vystupy/20261211_170505_video_otaceni/` (`snimky/`, `otaceni.mp4`, `otaceni_pomalu.mp4`, `graf_cas.png`).
