@@ -11,6 +11,13 @@ Vyhodnoceni:
   - nezavisla reference pro odhaleni falesne polohy: samostatna detekce (novy lokalizator bez pameti) na kazdem
     --detekce-krok okamziku, u videa z 2026-12-11 navic (b) = fit bez desky ze startu v dosavadni poloze videa
     (otaceni_video.json), jako detekce_live.py video; uspech do 5 mm a 1 st (modulo 180 st);
+    u ziveho behu (b) neni: fit bez desky (lokalizator.fit_ze_startu) bezi i bez desky, ale potrebuje start
+    nezavisly na lokalizatoru. U videa ho dava fit s deskou ChArUco na otocne stolicce (otaceni_video.json, pres
+    serii 2026-12-11 svazany s polohou bloku); zivy beh desku ve scene nema a kamery se od 2026-12-11 pohnuly.
+    Jiny automaticky start nezavisly neni: start z vysledku lokalizatoru nebo retezeni fitu od predchoziho
+    okamziku je totez co sledovani. Nezavisla poloha u ziveho behu by byla jen rucni anotace rohu bloku
+    (anotace.py, zatim jen pro serii a video) jako start (b) na vybranych okamzicich (docs/TASKS.md). Samostatna
+    detekce je jedina automaticka reference: pozna falesnou polohu ze sledovani, ne chybu samotne detekce;
   - rozptyl polohy ve stani (cely beh nebo --stani od:do), pocty detekci, sledovani, "blok tu neni", ztrat;
   - casy (prehrani na serveru, u ziveho behu i ulozene), posun kamer v case a pocty tecek (vzory projektoru);
   - graf a obrazky vybranych okamziku (zacatek, stred, konec, nejhorsi, neshody) s obrysem modelu pres IR A a B.
