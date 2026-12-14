@@ -327,7 +327,7 @@ def rezim_vyhodnot(folder):
             ax.scatter([abs(r["posun_ms"]) for r in sel], [r[f"tecek_{role}"] for r in sel], c=barva,
                        marker=znacka, label=f"kamera {role}, AB{' + always_on' if alw else ''}")
         for r in radky:
-            if r["step"] == "vlastni":
+            if r["step"] == "vlastni" and r["emitory"] == role:  # jen vlastni vzor vlastni kamery
                 ax.axhline(r[f"tecek_{role}"], color=barva, ls=":", lw=1)
     ax.set_xlabel("|posun B - A| [ms]")
     ax.set_ylabel("tecek v levem IR")

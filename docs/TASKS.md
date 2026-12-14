@@ -77,9 +77,9 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 - [ ] Synchronizace projektorů / kamer: druhý vzor je vidět jen při vhodném časovém posunu kamer; hlídat posun při snímání nebo kamery synchronizovat (LOG.md 2026-12-11). **Teď softwarově (uživatel 2026-12-14):** `tools/sync_kamer.py` – změřit posun A–B, jeho drift, viditelnost druhého vzoru podle posunu a s `emitter_always_on`, a nastavení posunu restartem kamery B. Pro živý obraz jde i o současnost snímků: při pohybu na pásu (0,5 m/s) dělá 16 ms rozdílu 8 mm.
   - [x] Změřeno 2026-12-14 (LOG): `emitter_always_on` řeší viditelnost obou vzorů; posun po restartu náhodný, drift −0,064 ms/min, restart B ~6 s.
   - [x] **Metadata kamery A na notebooku** zaregistrována 2026-12-14: obě kamery `global_time`, posun nastaven restartem B na −0,5 ms za 6 s (LOG).
-  - [ ] `sync_kamer.py posun -n 12` a `drift` znovu s hardwarovými časy (potvrdit posun ~0 = oba vzory i bez `always_on`)
+  - [x] `sync_kamer.py posun` a `drift` s hardwarovými časy (2026-12-14): posun ~0 = oba vzory i bez `always_on`, drift −0,115 ms/min, teplota v SDK nedostupná
   - [ ] Nastavení posunu (restart B do pásma) přenést do snímacích skriptů a do budoucího živého zdroje teček
-  - [ ] `emitter_always_on` jako výchozí ve snímacích skriptech (`capture_2cam.py` a pipeline), sledovat teplotu projektoru; rozhodne uživatel.
+  - [ ] `emitter_always_on` jako výchozí ve snímacích skriptech? Při posunu ~0 není nutný (+2 % teček, odolný proti driftu); teplotu projektoru D457 přes SDK nehlásí. Rozhodne uživatel.
 - [ ] Vyříznutí betonu ve 3D podle desky a podlahy + fit převést do `tools/experimental/` (zatím jednorázový výpočet)
 - [ ] Fit stojícího bloku (`fit_stl.py` počítá s vodorovnou délkou)
 - [ ] **Porovnání uspořádání (uživatel 2026-12-11):** kamery vedle sebe / proti sobě v linii / do kříže, každé s blokem nastojato i naležato = 6 variant. Pro každou p1 (expozice × AB/A/B), v `--note` název varianty. Po každé změně kamer nová kalibrace p2 (otočení bloku ji nevyžaduje). Tečky jen na betonu: `tools/experimental/beton_tecky.py` (nastojato `--thickness 735`). Hotovo: vedle sebe naležato.

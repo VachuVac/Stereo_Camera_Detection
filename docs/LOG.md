@@ -17,6 +17,20 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-14 – Synchronizace kamer – viditelnost vzorů a drift s hardwarovými časy, teploty
+- Sestava: stejná, obě kamery `global_time` (metadata zapnutá).
+- Data: `captures/20261214_162135_sync_posun` (12 restartů B), `captures/20261214_162419_sync_drift` (10 min), `captures/20261214_163500_sync_info`. Vyhodnocení `captures/20261214_162135_sync_posun/results/sync_posun.json`, graf `vystupy/20261214_162135_sync_posun/sync_posun.png`.
+- Očekávání: při skutečném posunu ~0 vidí obě kamery oba vzory i bez `emitter_always_on` (předpověď z předchozího záznamu); drift ~−0,06 až −0,3 ms/min.
+- Výsledek:
+  - **Potvrzeno: při |posun| ≤ 2,6 ms jsou oba vzory vidět i bez `always_on`** (A 7870–7980, B 8260–8320 teček; s `always_on` 8090–8170 / 8440–8450). S rostoucím posunem tečky ubývají: 4–6 ms ~7200–7800, 6–9 ms ~6000–7000, 12–13 ms jen vlastní vzor (~5050 / 5100). S `always_on` 8030–8190 / 8390–8550 při každém posunu. Hypotéza o posunu ~16 ms v datech bez metadat tím potvrzena.
+  - **Drift −0,115 ms/min** (10 min, 3,46 → 2,4 ms, plynule; první měření po startu je rozkmitané). Z pásma ±2 ms kolem nuly vyjde posun za ~35 min.
+  - Posuny po restartech nebyly tentokrát rovnoměrně náhodné: −8,8, −12,9, −12,1, −6,3, −7,4, −6,5, −3,7, −1,7, +2,1, +2,6, +5,8, +9,1 ms (spíš postupně rostou o ~1,6 ms na restart; v prvním měření bez metadat náhodné). Nastavení pásma restartem to nebrání, jen počet pokusů není předvídatelný.
+  - **Teploty: D457 přes SDK nenabízí žádnou teplotní ani bezpečnostní volbu** na žádném senzoru (A i B); jen `thermal_compensation` = 1 (zapnutá). Teplotu projektoru tedy číst nejde (proto prázdné `temperatures` ve všech datech).
+- Hodnocení: **synchronizace softwarově stačí:** posun nastavený na ~0 dává současné snímky i oba vzory bez `always_on`; `always_on` přidá ~2 % teček a je odolný proti driftu. Drift vyžaduje hlídat posun a asi každých ~30 min (nebo při |posun| > 2 ms) B znovu nastavit (~6 s výpadek B na pokus).
+- Další krok: nastavení posunu a jeho hlídání přenést do `tools/common.py` a snímacích skriptů / živého zdroje teček; rozhodnutí o `always_on` u uživatele (teplotu nelze hlídat).
+
+---
+
 ## 2026-12-14 – Synchronizace kamer – metadata kamery A zapnutá, posun nastaven na −0,5 ms
 - Sestava: stejná jako předchozí záznam; na notebooku zaregistrována metadata (`realsense_metadata_win10.ps1 -op install_all`, kamery znovu připojené).
 - Data: `captures/20261214_161555_sync_info`, `captures/20261214_161741_sync_nastav`.
