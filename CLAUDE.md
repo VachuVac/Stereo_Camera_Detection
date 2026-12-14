@@ -34,3 +34,13 @@ Projekt: poloha betonového pražce z IR stereo snímků D457 fitem 3D modelu. K
 - Žádný výsledek bez dohledatelných dat: v LOG.md vždy odkaz na složku.
 - Surová data se nikdy nepřepisují ani nemažou.
 - Jednotky: mm a stupně ve výstupech, metry jen tam, kde je vrací SDK (a pak to napsat).
+
+## Agent skills
+
+### Issue tracker
+
+Lokální Markdown v `.scratch/<feature>/`. Viz `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Jeden kontext: slovník `CONTEXT.md`, rozhodnutí v `docs/PLAN.md` oddíl 8. Viz `docs/agents/domain.md`.
