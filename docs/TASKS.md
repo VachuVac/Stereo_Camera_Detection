@@ -88,7 +88,7 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 - [ ] Výstup fitu: střed díry pro šroub v souřadnicích sestavy; mapa odchylek tvaru odlitku od skenu.
 
 ### Detekce a fit bloku v živém obrazu (od 2026-12-14)
-Pojmy v [GLOSSARY.md](../GLOSSARY.md). Rozhodnutí v PLAN.md oddíl 8 (2026-12-14).
+Pojmy v [CONTEXT.md](../CONTEXT.md). Rozhodnutí v PLAN.md oddíl 8 (2026-12-14).
 - [ ] Baseline: detekce ve 3D z teček obou kamer (podlaha → shluk → hlavní osa → starty → fit), sledování, „blok tu není“; simulace živého obrazu přehráním videa z 2026-12-11, deska ChArUco zakázaná
 - [ ] Vyhodnocení proti dosavadnímu fitu: do 5 mm a 1° (modulo 180°), cíl ≥ 99 % snímků, žádná falešná poloha; čas na snímek jen informativně
 - [ ] Ověřit „blok tu není“ na snímcích z 2026-12-11 bez bloku (pokud jsou)
