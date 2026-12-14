@@ -18,10 +18,19 @@ Nahled: IR A | IR B (zesvetlene), zeleny obrys modelu v nalezene poloze, druh vy
 blok tu neni), kvalita (bodu, % do 5 mm, RMS), posun kamer, okamziky za sekundu.
 Klavesy: q / Esc = konec (zavreni okna take). Ctrl+C v konzoli take ukonci beh, ulozene okamziky zustanou.
 
+Ukazka (--demo): stejny beh a nahled, ale nic se neuklada (zadna slozka, zadne snimky ani tecky), --nazev neni
+potreba. Neni to mereni: vysledek nejde prehrat ani vyhodnotit.
+
+Snimkovani kamer: --fps (vychozi 30; 15 a 6 nebo 5 podle toho, co kamera pri 1280 x 800 Y8 nabidne). Zpracovani
+je pomalejsi nez snimkovani, takze nizsi fps vypocet nezrychli, jen ubere zahozenych snimku. Pozor: nastaveni
+posunu do pasma 0-2 ms je pri nizsim fps pomalejsi (delsi perioda, mene pravdepodobny zasah pri restartu B).
+
 Spusteni (notebook, kamery pripojene, nejdriv p2_kalibrace.py):
   python tools/zivy_beh.py --nazev stoji
   python tools/zivy_beh.py --nazev otaceni --max-s 60
   python tools/zivy_beh.py --nazev zkouska --max-okamziku 20 --bez-nahledu
+  python tools/zivy_beh.py --demo                          ukazka, nic se neuklada, konec q
+  python tools/zivy_beh.py --demo --fps 15
 Bez kamer (server): napodobene kamery prehravaji IR snimky zaznamu v realnem case, vystup do vystupy/:
   python tools/zivy_beh.py --nazev sim --data F:/beton_snimani --simulace F:/beton_snimani/captures/20261211_170505_video_otaceni --kalibrace-serie --max-okamziku 20
 """
@@ -337,18 +346,19 @@ class Nahled:
 def spust(kamery, meta, kalibrace, model_path, slozka, fps, pasmo, max_okamziku=0, max_s=0.0, nahled=False,
           parametry=None, tisk=print):
     """Lokalizator s modelem a kalibraci A-B, zapis do slozka (ZapisBehu, meta doplnena o kalibraci, lokalizator
-    a parametry behu) a beh. meta = meta.json kamer (cameras v poradi A, B, sync ...). Vraci souhrn behu."""
+    a parametry behu) a beh. slozka None = ukazka bez ukladani (BezZapisu). meta = meta.json kamer (cameras
+    v poradi A, B, sync ...). Vraci souhrn behu."""
     from lokalizator import DET, SLED, Lokalizator
     meta = dict(meta, kalibrace={k: kalibrace[k] for k in ("R_B_do_A", "t_B_do_A_mm", "zdroj", "kamery", "kontroly")
                                  if k in kalibrace},
                 lokalizator={"model": (MODEL.parent / Path(model_path).name).as_posix(), "DET": DET, "SLED": SLED},
                 zivy_beh=dict(parametry or {}, pasmo_ms=None if pasmo is None else list(pasmo), fps=fps,
                               max_okamziku=max_okamziku, max_s=max_s))
-    zapis = okamziky.ZapisBehu(slozka, meta)
+    zapis = okamziky.BezZapisu(meta) if slozka is None else okamziky.ZapisBehu(slozka, meta)
     _, geo = geometrie_kamer(meta)
     lok = Lokalizator(model_path, kalibrace["R_B_do_A"], kalibrace["t_B_do_A_mm"])
     okno = Nahled(model_path, kalibrace, geo, pasmo) if nahled else None
-    tisk(f"Beh: {slozka}")
+    tisk("Ukazka: nic se neuklada" if slozka is None else f"Beh: {slozka}")
     try:
         return beh(kamery, lok, zapis, geo, fps, pasmo, max_okamziku, max_s, okno, tisk)
     finally:
@@ -359,13 +369,15 @@ def spust(kamery, meta, kalibrace, model_path, slozka, fps, pasmo, max_okamziku=
 def parse_args():
     from capture_2cam import add_sync_args
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--nazev", required=True, help="nazev mereni: slozka captures/<cas>_live_<nazev>")
+    p.add_argument("--nazev", help="nazev mereni: slozka captures/<cas>_live_<nazev> (povinny krome --demo)")
+    p.add_argument("--demo", action="store_true", help="ukazka: beh a nahled bez ukladani, nic na disk")
     p.add_argument("--note", default="", help="poznamka do meta.json (cast testu, sestava)")
     p.add_argument("--data", type=Path, default=ROOT,
                    help="koren s captures/ a test_object/, vychozi: repozitar (%(default)s)")
     p.add_argument("--kalibrace", type=Path, help="calib_pair.json, vychozi: nejnovejsi z p2 v <data>/captures")
     p.add_argument("--serials", help="seriova cisla A,B; vychozi: z kalibrace (jine nez v kalibraci = chyba)")
-    p.add_argument("--fps", type=int, default=30)
+    p.add_argument("--fps", type=int, default=30,
+                   help="snimkovani kamer, vychozi: %(default)s (nizsi = pomalejsi nastaveni posunu)")
     p.add_argument("--exposure", type=float, default=12, help="ms, obe kamery, vychozi: %(default)s")
     p.add_argument("--gain", type=int, default=16, help="vychozi: %(default)s")
     p.add_argument("--laser-power", type=int, default=360, help="mW, vychozi: %(default)s")
@@ -379,7 +391,11 @@ def parse_args():
     p.add_argument("--kalibrace-serie", action="store_true",
                    help="simulace: kalibrace A-B ze zaznamu (video 2026-12-11: serie), ne z p2")
     add_sync_args(p)
-    return p.parse_args()
+    args = p.parse_args()
+    if not args.demo and not args.nazev:
+        p.error("--nazev je povinny (nebo --demo pro ukazku bez ukladani)")
+    args.nazev = args.nazev or "demo"
+    return args
 
 
 def kamery_rs(args, serials):
@@ -453,6 +469,8 @@ def main():
             print(e, file=sys.stderr)
             return 1
         slozka = args.data / "captures" / f"{datetime.now():%Y%m%d_%H%M%S}_live_{args.nazev}"
+    if args.demo:
+        slozka = None
     parametry["nastaveni_posunu"] = meta.get("sync")
     print("Parametry behu:", json.dumps(parametry, ensure_ascii=True))
     print(f"Model {model_path}, kamery A {list(meta['cameras'])[0]}, B {list(meta['cameras'])[1]}")
@@ -467,8 +485,11 @@ def main():
             f"posun mimo pasmo {s['posun_mimo_pasmo']}x")
     print(f"Konec ({s['duvod']}): {s['okamziku']} okamziku za {s['delka_s']} s, {s['okamziku_za_s']} okamziku/s, "
           f"druhy {s['druhy']}, {mimo}")
-    print(f"Ulozeno: {slozka}")
-    print(f"Na serveru: python tools/experimental/prehrani.py captures/{slozka.name}")
+    if slozka is None:
+        print("Ukazka: nic se neulozilo")
+    else:
+        print(f"Ulozeno: {slozka}")
+        print(f"Na serveru: python tools/experimental/prehrani.py captures/{slozka.name}")
     return 0
 
 

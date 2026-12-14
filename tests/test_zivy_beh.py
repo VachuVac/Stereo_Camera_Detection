@@ -247,3 +247,16 @@ def test_napodobeny_zivy_beh_z_videa_se_prehraje_se_stejnymi_polohami(tmp_path):
                               bez_obrazku=True, workers=2)
     p = P.prehraj(args)
     assert p["shoda_s_ulozenym"]["shodnych"] == 4 and p["shoda_s_ulozenym"]["max_mm"] == 0.0
+
+
+def test_ukazka_bez_zapisu_nic_neulozi(tmp_path, monkeypatch):
+    """--demo: beh probehne se stejnymi radky okamziku, ale na disk nejde nic."""
+    monkeypatch.chdir(tmp_path)
+    hodiny = Hodiny(1.0)
+    zapis = okamziky.BezZapisu(meta_behu())
+    vypis = []
+    souhrn = Z.beh(sim_par(hodiny, 1.0), PomalyLokalizator(hodiny), zapis, GEO, 30, (0.0, 2.0), max_okamziku=3,
+                   tisk=vypis.append, hodiny=hodiny)
+    assert souhrn["okamziku"] == 3 and souhrn["posun_mimo_pasmo"] == 0
+    assert len(vypis) == 3 and all("okamzik" in r for r in vypis)
+    assert list(tmp_path.iterdir()) == []

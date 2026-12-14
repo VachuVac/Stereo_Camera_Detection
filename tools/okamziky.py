@@ -5,6 +5,7 @@ Tento modul ma prehravani ulozenych dat (server) a zapis ziveho behu (notebook, 
   prehrani(slozka)   ulozeny zivy beh (captures/<cas>_live_<nazev>/, tvar v docs/DATA.md) nebo video
                      z 2026-12-11 (captures/20261211_170505_video_otaceni, tecky z mezipameti results/tecky.npz)
   ZapisBehu          zapis ziveho behu okamzik po okamziku (prezije preruseni: kazdy okamzik hned na disk)
+  BezZapisu          stejne rozhrani bez ukladani (ukazka --demo v zivy_beh.py, nic na disk)
 
 Bez vlastniho spusteni; vyhodnoceni prehraneho behu je tools/experimental/prehrani.py. Bez pyrealsense2 krome
 casoveho posunu z common.py; bezi i na Linuxu.
@@ -162,9 +163,7 @@ class ZapisBehu:
             for kanal, img in enumerate(ir[role], 1):
                 cv2.imwrite(str(self.slozka / f"{self.serials[role]}_ir{kanal}_{k:03d}.png"), img)
         np.savez(self.slozka / tecky_soubor(k), A=np.asarray(a, np.float32), B=np.asarray(b, np.float32))
-        radek = {"index": k, "cas_ms": {r: float(cas_ms[r]) for r in "AB"},
-                 "posun_ms": posun_snimku(cas_ms["A"], cas_ms["B"], self.fps),
-                 "tecek": {"A": len(a), "B": len(b)}, **extra, "vysledek": vysledek}
+        radek = radek_okamziku(k, a, b, cas_ms, self.fps, vysledek, extra)
         with open(self.slozka / OKAMZIKY, "a", encoding="utf-8") as f:
             f.write(json.dumps(radek, default=_json) + "\n")
             f.flush()
@@ -175,6 +174,29 @@ class ZapisBehu:
         """Souhrn po radnem ukonceni (konec.json): pocty, cas behu, duvod konce ..."""
         (self.slozka / KONEC).write_text(json.dumps(dict(souhrn, okamziku=self.index), indent=2, default=_json),
                                          encoding="utf-8")
+
+
+def radek_okamziku(k, a, b, cas_ms, fps, vysledek, extra):
+    """Radek okamziku v okamziky.jsonl (docs/DATA.md): index, casy, posun B-A, pocty tecek, extra, vysledek."""
+    return {"index": k, "cas_ms": {r: float(cas_ms[r]) for r in "AB"},
+            "posun_ms": posun_snimku(cas_ms["A"], cas_ms["B"], fps),
+            "tecek": {"A": len(a), "B": len(b)}, **extra, "vysledek": vysledek}
+
+
+class BezZapisu:
+    """Rozhrani ZapisBehu bez ukladani (ukazka, zivy_beh.py --demo): radky okamziku se jen vrati, nic na disk."""
+
+    def __init__(self, meta):
+        self.serials, self.fps = kamery_behu(meta)
+        self.slozka, self.index = None, 0
+
+    def uloz(self, ir, a, b, cas_ms, vysledek, **extra):
+        radek = radek_okamziku(self.index, a, b, cas_ms, self.fps, vysledek, extra)
+        self.index += 1
+        return radek
+
+    def konec(self, souhrn):
+        pass
 
 
 def prehrani(slozka):
