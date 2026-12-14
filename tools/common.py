@@ -1,4 +1,5 @@
 """Spolecne funkce pro skripty s kamerami RealSense: vyhledani kamery, kalibrace, nastaveni, slozky dat."""
+import json
 from datetime import datetime
 from pathlib import Path
 
@@ -137,3 +138,16 @@ def new_capture_folder(test):
     folder = CAPTURES / f"{datetime.now():%Y%m%d_%H%M%S}_{test}"
     folder.mkdir(parents=True)
     return folder
+
+
+def kalibrace_ab(otaceni_json):
+    """Kalibrace A-B z vysledku otaceni (results/otaceni.json): {"R_B_do_A", "t_B_do_A_mm", ...}, x_A = R @ x_B + t."""
+    return json.loads(Path(otaceni_json).read_text(encoding="utf-8"))["kalibrace"]
+
+
+def geometrie_kamer(meta):
+    """Role kamer a jejich geometrie z meta.json mereni se 2 kamerami: ({"A": serial, "B": serial},
+    {"A": (K, zakladna mm), "B": ...}). Poradi v meta["cameras"] = A, B."""
+    from calib2cam import camera_geometry          # zde: calib2cam pres calib_pair importuje common
+    serials = dict(zip("AB", meta["cameras"]))
+    return serials, {r: camera_geometry(meta["cameras"][s]) for r, s in serials.items()}

@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fit_stl as F  # noqa: E402
 import otaceni_fit as O  # noqa: E402
-from calib2cam import camera_geometry  # noqa: E402
+from common import geometrie_kamer  # noqa: E402
 from capture_meta import load_meta  # noqa: E402
 
 matplotlib.use("Agg")
@@ -255,8 +255,7 @@ def main():
         return 0
     calib = ser["kalibrace"]
     meta = load_meta(args.video)
-    serials = dict(zip("AB", meta["cameras"]))
-    geo = {r: camera_geometry(meta["cameras"][s]) for r, s in serials.items()}
+    serials, geo = geometrie_kamer(meta)
     v = F.load_stl(args.model).reshape(-1, 3)
     center = (v.min(0) + v.max(0)) / 2
     rel = tuple(np.array(ser["blok_v_desce"][k]) for k in "Rt")
