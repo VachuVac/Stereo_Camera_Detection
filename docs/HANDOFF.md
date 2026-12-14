@@ -197,6 +197,7 @@ a `python tools/experimental/fit_compare.py captures/20261202_142250_prazec_sikm
 Čísla ze zpracování jsou v `results/` uvnitř složek, obrázky v `F:\beton_snimani\vystupy\<složka>\`. V `meta.json` je u každého snímku nastavení a tovární kalibrace.
 
 ## 8. Technické pasti
+- **Kamera A (…751) na notebooku nemá metadata snímků** → časy `system_time` (příchod do PC, ~50 ms po expozici), B má `global_time`. Posun A–B z časových značek je proto posunutý (~16 ms mod 33,3). Opravit registrací metadat (`realsense_metadata_win10.ps1`), viz LOG 2026-12-14 synchronizace.
 
 - `conda run -n beton python -c "..."` neumí víceřádkový kód: psát skript do souboru. `conda run` vypisuje varování o kanálu `defaults`, výstup filtrovat.
 - Kontrola kódu: `python -m pyflakes` ze systémového Pythonu serveru (v prostředí `beton` není).

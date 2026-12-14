@@ -84,12 +84,12 @@ def zmer_posun(cams, fps, n=SNIMKU_POSUN):
     """Posun B proti A z n snimku kazde kamery. Prumer pres kruh (posun je periodicky), rozptyl kolem nej."""
     T = 1000.0 / fps
     casy = [[], []]
-    domena = None
+    domena = [None, None]
     for _ in range(n):
-        for cam, t in zip(cams, casy):
+        for k, (cam, t) in enumerate(zip(cams, casy)):
             fs = cam.pipe.wait_for_frames(5000)
             t.append(fs.get_timestamp())
-            domena = enum_name(fs.get_frame_timestamp_domain())
+            domena[k] = enum_name(fs.get_frame_timestamp_domain())
     tA, tB = np.array(casy[0]), np.array(casy[1])
     d = zabal(tB[:, None] - tA[None, :], T).ravel()
     uhel = np.angle(np.mean(np.exp(2j * np.pi * d / T)))
@@ -98,7 +98,7 @@ def zmer_posun(cams, fps, n=SNIMKU_POSUN):
     return {"posun_ms": round(float(posun), 3), "rozptyl_ms": round(float(np.std(odchylky)), 3),
             "perioda_A_ms": round(float(np.median(np.diff(tA))), 4),
             "perioda_B_ms": round(float(np.median(np.diff(tB))), 4),
-            "domena_casu": domena, "cas_s": round(time.time(), 3)}
+            "domena_casu": "/".join(domena), "cas_s": round(time.time(), 3)}
 
 
 def zapni_global_time(cams):
@@ -116,6 +116,12 @@ def restart_b(cams, args):
 
 
 def vypis(text, m):
+    a, _, b = m["domena_casu"].partition("/")
+    if a != b and not getattr(vypis, "varovano", False):
+        vypis.varovano = True
+        print(f"POZOR: casy A ({a}) a B ({b}) nejsou ve stejne domene. system_time = prichod snimku do pocitace "
+              "(bez metadat kamery), posun je pak posunuty o zpozdeni prenosu (~50 ms, tj. ~16 ms mod 33,3). "
+              "Na Windows zapnout metadata (realsense_metadata_win10.ps1), viz HANDOFF.")
     print(f"{text}: posun {m['posun_ms']:+7.2f} ms  rozptyl {m['rozptyl_ms']:.2f} ms  "
           f"perioda A {m['perioda_A_ms']:.3f} B {m['perioda_B_ms']:.3f} ms  ({m['domena_casu']})")
 
