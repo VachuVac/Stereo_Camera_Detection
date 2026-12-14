@@ -201,6 +201,13 @@ def grab(cams, skip=0):
     return [wait_pair(cam.pipe, skip)[:2] for cam in cams]
 
 
+def meta_kamer(args, cams):
+    """Zaznam obou kamer do meta.json (poradi A, B): role, info, format, tovarni kalibrace IR."""
+    return {cam.serial: {"role": role, **camera_info(cam.dev), "format": args.format.upper(),
+                         "width": args.width, "height": args.height, "fps": args.fps, **ir_calibration(cam.started)}
+            for role, cam in zip("AB", cams)}
+
+
 class Session:
     """Slozka mereni, ukladani paru obou kamer a meta.json."""
 
@@ -213,10 +220,7 @@ class Session:
             "datetime": datetime.now().isoformat(timespec="seconds"),
             "note": args.note,
             "pyrealsense2": rs.__version__,
-            "cameras": {cam.serial: {"role": role, **camera_info(cam.dev), "format": args.format.upper(),
-                                     "width": args.width, "height": args.height, "fps": args.fps,
-                                     **ir_calibration(cam.started)}
-                        for role, cam in zip("AB", cams)},
+            "cameras": meta_kamer(args, cams),
             "frames": self.frames,
         }
         if getattr(cams[0], "sync", None):

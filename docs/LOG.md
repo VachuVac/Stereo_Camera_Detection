@@ -17,6 +17,24 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-14 – Živý běh – nástroj pro notebook, ověření s napodobenými kamerami (úkol 03)
+- Kód: `tools/zivy_beh.py`. Kalibrace A–B z nejnovější p2 (`captures/*_kalibrace/results/calib_pair.json`). Když chybí, nepovedla se nebo `v_poradku` není true, běh nezačne; starší kalibrace se nepoužije. Role kamer se berou z kalibrace. Kamery spouští `capture_2cam.open_pair` (`global_time`, `emitter_always_on` = 0, nastavení posunu do `--sync-pasmo`). Smyčka: poslední současný pár (fronta se vyprázdní, kamera o snímek pozadu počká na další) → `tecky_z_paru` A a B (float32 jako v uložených tečkách) → lokalizátor beze změny → `ZapisBehu` → náhled. Posun mimo pásmo jen varuje a zapíše `posun_mimo_pasmo`. Výpočet běží ve vlákně a okno se mezitím obsluhuje. Nový záznam kamer `capture_2cam.meta_kamer` sdílí `Session` i živý běh. Testy `tests/test_zivy_beh.py` (11), celkem 24 testů prošlo.
+- Ověření na serveru bez kamer: `--simulace` = napodobené kamery přehrávají IR snímky videa 2026-12-11 v reálném čase (30 FPS, B posunutá o zadaný posun), kalibrace ze série (`--kalibrace-serie`). Příkaz: `python tools/zivy_beh.py --nazev overeni --data F:/beton_snimani --simulace F:/beton_snimani/captures/20261211_170505_video_otaceni --kalibrace-serie --max-okamziku 30 --bez-nahledu`.
+- Data: `vystupy/20261214_173751_live_sim_overeni/` (30 okamžiků, posun +1 ms), `vystupy/20261214_174314_live_sim_overeni_mimo_pasmo/` (6 okamžiků, posun +5 ms, s náhledem). Přehrání `vystupy/20261214_174005_prehrani_20261214_173751_live_sim_overeni/`. Napodobený běh není měření, proto je ve `vystupy/`.
+- Očekávání: přehrání dá stejné polohy jako živý běh; posun u každého okamžiku = nastavený; při pomalém výpočtu se starší snímky zahodí a pár zůstane současný; posun mimo pásmo jen varuje.
+- Výsledek:
+  - **Přehrání 30/30 shodných poloh (max 0,000 mm / 0,000°)**, stejný druh u všech.
+  - Posun +1,00 ms u všech 30 okamžiků, mimo pásmo 0. Při +5 ms varování a `posun_mimo_pasmo` u 6/6 okamžiků, běh pokračoval.
+  - Zahozeno 85–232 snímků mezi okamžiky (medián 96). Čísla snímků A = B ve všech okamžicích, tedy pár je současný. První verze párovala nesoučasné snímky, když čtení obrazu trvalo déle než perioda (napodobená kamera čte PNG). Opraveno (obrazy se čtou až po spárování, `par_nesoucasny_ms` hlídá nezabalený rozdíl) a pokryto testem.
+  - Časy (server, 1 vlákno): tečky A + B 2,4–3,1 s, sledování medián 0,21 s, detekce 2–6 s, celkem **0,25 okamžiku za sekundu**.
+  - Lokalizátor: 30 nalezeno, 8 detekcí, 22 sledování, 7 ztrát. Video se otáčí ~3,5°/s, mezi okamžiky je tedy ~14°. Proti fitu videa s deskou (`otaceni_video.json`, stejný snímek): 29/30 do 5 mm a 1°, všech 8 detekcí správně. **Okamžik 23 (sledování) je falešná poloha: 10,5 mm / 2,9° od reference** (bodu 231, 90,9 % do 5 mm). Samostatná detekce na témže okamžiku je 0,9 mm / 0,19° od reference a `prehrani.py` okamžik označil jako podezřelý. Další okamžik je zase správně.
+  - Náhled (obrys modelu, druh, kvalita, posun, okamžiky/s) prohlédnut na vykresleném okamžiku: obrys sedí na bloku v A i B.
+- Hodnocení: **nástroj splňuje ověření bez kamer** (časy, posun, ukládání, přehrání se stejnými polohami). Nesrovnalost: sledování po velkém skoku přijalo falešnou polohu. Na živém obrazu s pomalým otáčením by skoky měly být malé; ukáže úkol 04, část 2 (otáčet pomalu, ~1°/s).
+- Neověřeno: skutečné kamery (`KameraRS` jen s napodobenou pipeline), okno na notebooku. `sync_kamer.py vzory` umí jen měření se snímky v `meta.json`; u živého běhu jsou vzory v `prehrani.md`.
+- Další krok: kalibrace p2 a krátký zkušební běh na notebooku podle HANDOFF.md, pak přehrání na serveru a úkol 04.
+
+---
+
 ## 2026-12-14 – Živý běh – zdroj okamžiků z přehrání, přehrání videa z 2026-12-11 (úkol 02)
 - Kód: `tools/okamziky.py` (zdroj okamžiků: `prehrani(slozka)` pro uložený živý běh i video z 2026-12-11; `ZapisBehu` = zápis živého běhu pro úkol 03), vyhodnocení `tools/experimental/prehrani.py`, testy `tests/` (`BETON_DATA=F:/beton_snimani python -m pytest tests -q`, 8 testů; pytest doplněn do `environment.yml`). Tvar uloženého živého běhu v `docs/DATA.md` (oddíl Živý běh): `meta.json` s `sync`, `kalibrace`, `lokalizator`; IR snímky, `tecky_<index>.npz`, `okamziky.jsonl` (řádek na okamžik: časy, posun, počty teček, výsledek lokalizátoru), `konec.json`. Lokalizátor, parametry a model `mesh_v2026_osy.stl` beze změny.
 - Data: `captures/20261211_170505_video_otaceni` (1030 okamžiků = snímek A + snímek B nejbližším časem, tečky z `results/tecky.npz`), kalibrace `captures/20261211_163245_otaceni_0/results/otaceni.json`.

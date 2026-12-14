@@ -75,7 +75,9 @@ captures/<YYYYMMDD_HHMMSS>_live_<název>/
 
 - `cas_ms`: časové značky snímků A a B ze SDK (ms), `posun_ms` = posun kamer B − A zabalený na periodu (počítá `ZapisBehu`).
 - `vysledek`: výstup lokalizátoru (`okamziky.vysledek_json`): poloha modelu v souřadnicích A (x_A = R · x_model + t, mm) nebo `nalezen: false` = „blok tu není“ (`R`, `t` = null), `druh` detekce / sledování, `kvalita` beze změny z lokalizátoru.
-- Další údaje okamžiku (např. `cas_lokalizace_s`, `frame_number`, varování posunu) přidává živý běh jako další klíče.
+- Další údaje okamžiku přidává živý běh (`tools/zivy_beh.py`) jako další klíče: `cas_tecek_s` (3D tečky A i B), `cas_lokalizace_s`, `frame_number` (čísla snímků A a B), `zahozeno` (kolik snímků každé kamery se od minulého okamžiku zahodilo, chybí u prvního), `posun_mimo_pasmo: true` (|posun| mimo pásmo `zivy_beh.pasmo_ms`; jen varování, B se nerestartuje), `par_nesoucasny_ms` (nezabalený rozdíl časů B − A, když pár není současný; nemá se stát).
+- `meta.json` živého běhu má u každé kamery navíc `nastaveni` (expozice, gain, emitor, výkon laseru, `emitter_always_on`, `global_time_enabled` po spuštění). `zivy_beh` obsahuje `nazev`, `exposure_ms`, `gain`, `laser_power_mw`, `emitory`, `sync_pasmo`, `pasmo_ms`, `fps`, `max_okamziku`, `max_s` a `nastaveni_posunu`. `kalibrace` má navíc `kamery` (sériová čísla A, B z p2) a `kontroly` (kontroly p2).
+- Napodobený běh bez kamer (`zivy_beh.py --simulace <záznam>`, ověření na serveru) má stejný tvar, ale ukládá se do `vystupy/<YYYYMMDD_HHMMSS>_live_sim_<název>/` a ne do `captures/`, protože to není měření. `sync.simulace` = true.
 
 Přehrání a vyhodnocení na serveru: `python tools/experimental/prehrani.py captures/<složka běhu>` (výstup do `vystupy/<YYYYMMDD_HHMMSS>_prehrani_<složka běhu>/`). Stejný zdroj přehraje i video z 2026-12-11 (`captures/20261211_170505_video_otaceni`, tečky z mezipaměti `results/tecky.npz`, okamžik = snímek A + snímek B nejbližším časem, kalibrace ze série `20261211_163245_otaceni_0`).
 

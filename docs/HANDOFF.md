@@ -2,6 +2,25 @@
 
 Stav k 2026-12-11, večer. **Teď se počítá na serveru: vyhodnotit otáčení bloku (série po 10° a video), zadání je v oddílu 0.** Notebook je vypnutý, nic se nesnímá. **Nová session začíná tady**, pak [SHRNUTI.md](SHRNUTI.md) (co víme), [FIT.md](FIT.md) (jak funguje fit a jak číst grafy), [TASKS.md](TASKS.md) (otevřené úkoly) a horní záznamy [LOG.md](LOG.md). Celý plán: [PLAN.md](PLAN.md). Pravidla pro agenta: [../CLAUDE.md](../CLAUDE.md).
 
+## Živý běh lokalizátoru na notebooku: postup (2026-12-14)
+
+Nástroj `tools/zivy_beh.py` (spec `.scratch/zivy-beh/spec.md`, úkol 03). Na serveru ověřený jen s napodobenými kamerami (LOG.md 2026-12-14). Čtyřdílný test (úkol 04) má vlastní scénář, který agent připomene před měřením. Tohle je postup pro kalibraci a krátký zkušební běh.
+
+**Na notebooku** (`C:\Users\admin\Desktop\beton_snimani`, Anaconda Prompt):
+1. `cd C:\Users\admin\Desktop\beton_snimani`, pak `git pull` a `conda activate beton`. Prostředí se neměnilo, `environment.yml` není potřeba znovu instalovat.
+2. Model: musí existovat `test_object\mesh_v2026_osy.stl`. Když chybí, zkopírovat ze serveru `F:\beton_snimani\test_object\mesh_v2026_osy.stl` do `test_object\` na notebooku (soubor není v gitu). Bez něj nástroj skončí hláškou „Chybi model“.
+3. Nová kalibrace (kamery se od 2026-12-11 pohnuly): `python tools/p2_kalibrace.py`. Musí skončit „KALIBRACE V PORADKU“. Když neprojde, zopakovat. Živý běh s neúspěšnou nebo chybějící kalibrací nezačne. Od teď kamerami nehýbat.
+4. Zkušební běh, blok na stoličce, ~1 minuta: `python tools/zivy_beh.py --nazev zkouska --max-s 60`.
+   - Na začátku se ~6–60 s nastavuje posun kamer (restart kamery B). Výpis „Posun kamer B-A … v pasmu“.
+   - Pak se otevře okno IR A | IR B se zeleným obrysem modelu. Nahoře je druh (DETEKCE / SLEDOVANI / BLOK TU NENI), body, % do 5 mm, RMS, posun kamer a okamžiky za sekundu. První okamžik (detekce) trvá několik sekund, další jsou rychlejší. Na serveru to bylo ~0,25 okamžiku za sekundu (tečky 2,6 s, sledování 0,2 s, detekce 2–6 s).
+   - `q` nebo Esc ukončí běh dřív, Ctrl+C také. Uložené okamžiky zůstanou.
+   - Na konci se vypíše `Ulozeno: ...\captures\<YYYYMMDD_HHMMSS>_live_zkouska`.
+5. **Zkopírovat zpět na server** do `F:\beton_snimani\captures\` celé složky: `captures\<cas>_kalibrace` (z kroku 3) a `captures\<cas>_live_zkouska` (z kroku 4).
+
+**Na serveru:** `python tools/experimental/prehrani.py F:/beton_snimani/captures/<cas>_live_zkouska` porovná polohy z přehrání s uloženými (musí se shodovat), spočítá samostatnou detekci na každém okamžiku a vytvoří obrázky. `python tools/sync_kamer.py vzory F:/beton_snimani/captures/<cas>_live_zkouska` zatím umí jen měření se snímky v `meta.json`. U živého běhu jsou vzory v `prehrani.md` (řádek „Posun kamer“).
+
+**Pozor při otáčení (část 2 testu):** při ~0,25 okamžiku za sekundu je mezi okamžiky ~4 s. V napodobeném běhu na videu z 2026-12-11 (otáčení ~3,5°/s, tedy ~14° mezi okamžiky) sledování 7× z 30 ztratilo blok. Pokaždé ho hned našla nová detekce a polohy byly správné. Pro test „sledování blok neztratí“ otáčet pomalu, nejvýš ~1°/s.
+
 ## 0. ZADÁNÍ PRO SERVER: otáčení bloku (2026-12-11)
 
 > **Stav 2026-12-13: vyhodnoceno** s `mesh_v2026` (LOG.md 2026-12-13, SHRNUTI.md). Úhel z fitu proti desce σ 0,07°, video stejně. Otevřené: podélná chyba ±2,7 mm podle strany natočení, nesynchronní projektory. Výstupy `_m735` jsou stará zkouška s neplatným modelem. Další krok navrhne agent uživateli (ověření měřítka hloubky).
@@ -163,6 +182,9 @@ a `python tools/experimental/fit_compare.py captures/20261202_142250_prazec_sikm
 | `tools/rig2cam.py` | notebook | společné funkce pipeline (setup, tečky v oblasti, posun kamer) | |
 | `tools/capture_2cam.py` | notebook | dvě D457 najednou, emitory AB/A/B/0, série nebo střídání po snímcích, náhled (`a`/`b` emitor, `s` uložit) | ověřeno |
 | `tools/sync_kamer.py` | oba | časový posun kamer A–B: `info`, `posun`, `drift`, `nastav` (notebook), `vyhodnot`, `vzory` (server); nastavení posunu volají i snímací skripty (`--sync-pasmo`) | ověřeno na kamerách 2026-12-14 |
+| `tools/zivy_beh.py` | notebook | **živý běh lokalizátoru:** kalibrace z nejnovější p2, nastavení posunu, poslední současný pár → 3D tečky → lokalizátor, náhled s obrysem modelu (`q` konec), každý okamžik do `captures/<cas>_live_<název>/`; `--simulace` napodobené kamery ze záznamu (server) | ověřeno jen s napodobenými kamerami |
+| `tools/okamziky.py` | oba | zdroj okamžiků: zápis živého běhu (`ZapisBehu`) a přehrání (`prehrani`) | ověřeno |
+| `tools/experimental/prehrani.py` | server | přehrání uloženého živého běhu (nebo videa 2026-12-11) lokalizátorem, shoda s uloženými polohami, samostatná detekce, rozptyl, vzory | ověřeno |
 | `tools/make_charuco.py` | server | tiskový soubor ChArUco (PDF/PNG v měřítku), deska v `common.CHARUCO` | ověřeno |
 | `tools/capture_meta.py` | server | čtení `meta.json` (1 i 2 kamery), volba kamery `--serial` | ověřeno |
 | `tools/dots3d.py` | server | 3D body vzoru z páru, `.ply`, rovina RANSAC | ověřeno |

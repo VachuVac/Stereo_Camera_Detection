@@ -6,11 +6,14 @@ Krátkodobý pracovní seznam. Dlouhodobý plán je v [PLAN.md](PLAN.md), výsle
 
 ### Detekce a fit bloku v živém obrazu (od 2026-12-14)
 Pojmy v [CONTEXT.md](../CONTEXT.md), rozhodnutí v PLAN.md oddíl 8 (2026-12-14). Lokalizátor `tools/experimental/lokalizator.py`, vyhodnocení na záznamu `tools/experimental/detekce_live.py` (série 130/130, video 1030/1030, 0 falešných poloh; LOG.md 2026-12-14), úkoly v `.scratch/detekce-live/issues/`.
-- [ ] **Další cíl: živý běh na notebooku** (spec `.scratch/zivy-beh/spec.md`): nová kalibrace p2, nástroj pro živý běh, čtyřdílný test (agent ho připomene před měřením). Nástroj se píše v čisté session.
-  - Hotovo (úkol 02): zdroj okamžiků z přehrání a vyhodnocení `tools/experimental/prehrani.py`, tvar uloženého živého běhu v `docs/DATA.md` (zápis `ZapisBehu` v `tools/okamziky.py`); video z 2026-12-11 přes nový zdroj 1030/1030, 0 falešných (LOG.md 2026-12-14).
-- [ ] Nastavení a hlídání posunu kamer v živém zdroji teček (drift ~0,1 ms/min → znovu nastavit při |posun| > 2 ms)
+- [ ] **Další cíl: živý běh na notebooku** (spec `.scratch/zivy-beh/spec.md`): nová kalibrace p2, pak krátký zkušební běh a čtyřdílný test (úkol 04, agent ho připomene před měřením). Postup pro notebook je v HANDOFF.md (oddíl „Živý běh lokalizátoru na notebooku“).
+  - Hotovo (úkol 02): zdroj okamžiků z přehrání a vyhodnocení `tools/experimental/prehrani.py`, tvar uloženého živého běhu v `docs/DATA.md` (zápis `ZapisBehu` v `tools/okamziky.py`). Video z 2026-12-11 přes nový zdroj: 1030/1030, 0 falešných (LOG.md 2026-12-14).
+  - Hotovo (úkol 03): nástroj `tools/zivy_beh.py`. Na serveru ověřený s napodobenými kamerami: časy, posun, zahazování starších snímků, ukládání, přehrání 30/30 se shodnými polohami (LOG.md 2026-12-14). Na kamerách neověřeno: krátký zkušební běh u sestavy a přehrání na serveru.
+- [ ] Hlídání posunu kamer během dlouhého běhu (drift ~0,1 ms/min). Živý běh teď posun nastaví po spuštění a během běhu jen varuje a zapisuje; automatické nastavování během běhu je mimo rozsah (spec)
+- [ ] Výkon živého běhu: tečky A a B trvají 2,6 s na okamžik (jedno vlákno, server), celkem ~0,25 okamžiku za sekundu. Výkon se teď neřeší (spec); levná možnost je počítat tečky A a B souběžně
 - [ ] Nesrovnalost (úkol 04): při částečně odebraném bloku (jen horní plocha, chybějící boky nebo část délky) vrací detekce polohu posunutou o 5–20 mm, u chybějící části délky až 75 mm. Navrženo: kontrola určenosti polohy před vrácením výsledku a test na skutečně zakrytém bloku
-- [ ] Nezkoušeno: cesta „ztráta sledování → nová detekce“ (ve videu byl blok vidět stále)
+- [ ] Nezkoušeno na živém obrazu: cesta „ztráta sledování → nová detekce“ (ve videu byl blok vidět stále). V napodobeném živém běhu z videa (velké skoky mezi okamžiky) 7 ztrát a po každé hned správná nová detekce. Odebrání bloku ověří úkol 04, část 4
+- [ ] Nesrovnalost (napodobený živý běh, LOG.md 2026-12-14): **sledování přijalo falešnou polohu** po skoku ~100 snímků videa (~11° otočení mezi okamžiky): okamžik 23 je 10,5 mm / 2,9° od fitu videa s deskou (bodu 231, 90,9 % do 5 mm, kritérium ztráty ho propustilo). Další okamžik je zase správně. Na živém obrazu s pomalým otáčením se to asi nestane. Kdyby se to objevilo v úkolu 04, část 2, zpřísnit kritérium ztráty (např. počet bodů proti minulému okamžiku)
 
 ### Synchronizace kamer (softwarově, od 2026-12-14)
 Snímací skripty po spuštění nastaví posun B−A do 0–2 ms (`--sync-pasmo`) a ukládají posun u každého páru; `emitter_always_on` vypnutý (LOG.md 2026-12-14, ověřeno 30/30 párů oba vzory).
