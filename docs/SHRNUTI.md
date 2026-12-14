@@ -64,6 +64,11 @@ Stav k 2026-12-03. Podrobnosti a data ke každému bodu jsou v [LOG.md](LOG.md),
 - Rozdíl polohy z A a z B (2,5–6 mm, náklon do 1,7°) se mění s úhlem, kalibraci tedy nepřipisovat.
 - **Projektory: kamery nejsou synchronizované, bez dalšího nastavení vidí druhý vzor jen při vhodném časovém posunu** (v 5 ze 13 spuštění ne, počet bodů pak ~2/3, úhel zůstane dobrý). **Řešení: `emitter_always_on` = 1 – oba vzory při každém posunu** (2026-12-14, `sync_kamer.py`). Posun A–B se při každém spuštění nastaví náhodně, drift ~1 ms za 15 min, nastavit jde restartem kamery B (~6 s na pokus). Po zapnutí metadat kamery A (2026-12-14) mají obě kamery hardwarové časy (rozptyl 0,01 ms) a **posun jde restartem B nastavit na ~0,5 ms za několik sekund** – snímky A a B jsou softwarově současné. **Při posunu ~0 (|posun| ≤ 2,6 ms) vidí obě kamery oba vzory i bez `always_on`**; drift −0,1 ms/min → posun hlídat a asi po 30 min znovu nastavit. D457 přes SDK teplotu projektoru nehlásí (jen `thermal_compensation`).
 
+### Lokalizátor na živých kamerách (2026-12-14)
+- První živý běh na notebooku (`tools/zivy_beh.py`, LOG.md 2026-12-14): **0 falešných poloh** ve všech čtyřech částech, přehrání na serveru dá přesně stejné polohy jako živý běh.
+- Blok stojí: poloha RMS 0,5 mm, natočení RMS 0,28°. Pomalé otáčení (~50°): sledování blok neztratilo. Ruka a tělo přes blok: sledování drží správnou polohu i pod rukama, jinak „blok tu není“, po uvolnění správná nová detekce. Bez bloku: „blok tu není“ u všech okamžiků.
+- Rychlost ~0,4 okamžiku za sekundu, většinu času berou 3D tečky (1,5–2,2 s), lokalizace ~0,15 s.
+
 ## Směr (2026-12-02)
 - Dvě kamery proti sobě na zmenšené maketě rámu, fit 3D skenu objektu, výstup střed díry pro šroub (~5 mm), čas na měření ~30 s. Podrobně PLAN.md 2a.
 - Opakovatelnost jedné kamery (0,19 mm, 0,08°) je hluboko pod 5 mm; rozhoduje přesnost a spojení dvou kamer.
