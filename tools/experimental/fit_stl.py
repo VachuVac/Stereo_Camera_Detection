@@ -145,20 +145,19 @@ def vystupy_dir(folder, detail=False):
 
 
 def camera_params(folder, serial=None):
-    """Seriove cislo a (fx, cx, cy, zakladna mm) leveho IR z meta.json; bez serial prvni kamera."""
+    """Seriove cislo a geometrie leveho IR (K, zakladna mm) z meta.json (calib2cam.camera_geometry); bez serial
+    prvni kamera."""
+    from calib2cam import camera_geometry
     serial, cam = camera(load_meta(folder), serial)
-    k = cam["intrinsics"]["ir1"]
-    return serial, (k["fx"], k["ppx"], k["ppy"], abs(cam["extrinsics_ir1_to_ir2"]["translation_m"][0]) * 1000)
+    return serial, camera_geometry(cam)
 
 
-def frame_points(folder, serial, idx, cam, refine, center="gauss", zmin=400):
+def frame_points(folder, serial, idx, geo, refine, center="gauss", zmin=400):
     """3D body vzoru z jednoho ulozeneho paru (dots3d.tecky_z_paru): (px v levem IR, xyz mm).
-    cam = (fx, cx, cy, zakladna mm)."""
-    fx, cx, cy, base = cam
+    geo = (K leveho IR, zakladna mm), viz camera_params."""
     im_l = cv2.imread(str(folder / f"{serial}_ir1_{idx:03d}.png"), cv2.IMREAD_GRAYSCALE)
     im_r = cv2.imread(str(folder / f"{serial}_ir2_{idx:03d}.png"), cv2.IMREAD_GRAYSCALE)
-    K = np.array([[fx, 0, cx], [0, fx, cy], [0, 0, 1]])
-    t = D.tecky_z_paru(im_l, im_r, (K, base), refine=refine, center=center, zmin_mm=zmin)
+    t = D.tecky_z_paru(im_l, im_r, geo, refine=refine, center=center, zmin_mm=zmin)
     return t.px, t.xyz
 
 
@@ -176,12 +175,12 @@ def track_dots(px0, others, tol=1.5):
 
 def main():
     args = parse_args()
-    serial, (fx, cx, cy, base) = camera_params(args.folder, args.serial)
+    serial, geo = camera_params(args.folder, args.serial)
     indices = [int(v) for v in str(args.index).split(",")]
     t0 = time.perf_counter()
     frames = []
     for idx in indices:
-        frames.append(frame_points(args.folder, serial, idx, (fx, cx, cy, base), args.refine, args.center, args.zmin))
+        frames.append(frame_points(args.folder, serial, idx, geo, args.refine, args.center, args.zmin))
     img_l = cv2.imread(str(args.folder / f"{serial}_ir1_{indices[0]:03d}.png"), cv2.IMREAD_GRAYSCALE)
     px, xyz = frames[0]
     if len(frames) > 1:
@@ -303,7 +302,7 @@ def main():
                         rot=rot, t=t, plane=np.append(n_bg, d_bg), bbox=np.array([x0, y0, x1, y1]))
 
     view = cv2.cvtColor(img_l, cv2.COLOR_GRAY2BGR)
-    kmat = np.array([[fx, 0, cx], [0, fx, cy], [0, 0, 1]])  # D457 rektifikovane: fy = fx
+    kmat = geo[0]
     edges = sharp_edges(tri).reshape(-1, 3) @ rot.T + t
     uv = edges @ kmat.T
     uv = uv[:, :2] / uv[:, 2:3]

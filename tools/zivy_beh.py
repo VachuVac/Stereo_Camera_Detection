@@ -38,36 +38,22 @@ import cv2
 import numpy as np
 
 import okamziky
-from common import ROOT, geometrie_kamer, posun_snimku
+import common
+from common import MODEL, ROOT, KalibraceChyba, geometrie_kamer, posun_snimku
 from dots3d import tecky_z_paru
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "experimental"))
 
-MODEL = Path("test_object") / "mesh_v2026_osy.stl"
-P2_VYSLEDEK, P2_SLOZKY = "calib_pair.json", "*_kalibrace"
 JAS = 3.0                       # zesvetleni IR v nahledu
 NAHLED_SKALA = 0.5              # zmenseni nahledu (2 x 1280 x 800 -> 1280 x 400)
 
 
-class KalibraceChyba(Exception):
-    """Kalibrace A-B z p2 chybi nebo neprosla kontrolou: zivy beh nepokracuje."""
-
-
 def kalibrace_p2(captures, cesta=None):
     """Kalibrace A-B z nejnovejsiho vysledku p2 (captures/<cas>_kalibrace/results/calib_pair.json) nebo ze zadane
-    cesty. Vraci {"R_B_do_A", "t_B_do_A_mm", "zdroj", "kamery", "kontroly", "v_poradku"}; kdyz vysledek chybi, nema
-    kalibraci nebo neprosel kontrolou (v_poradku), vyhodi KalibraceChyba. Starsi vysledek se nepouzije."""
-    if cesta is None:
-        found = sorted(Path(captures).glob(f"{P2_SLOZKY}/results/{P2_VYSLEDEK}"), key=lambda f: f.parts[-3])
-        if not found:
-            raise KalibraceChyba(f"Chybi kalibrace A-B v {captures}, nejdriv spust python tools/p2_kalibrace.py")
-        cesta = found[-1]
-    out = json.loads(Path(cesta).read_text(encoding="utf-8"))
-    if "vysledek" not in out:
-        raise KalibraceChyba(f"Kalibrace {cesta} se nepovedla ({out.get('chyba', '?')}), zopakuj p2_kalibrace.py")
-    if not out.get("v_poradku"):
-        raise KalibraceChyba(f"Kalibrace {cesta} neprosla kontrolou ({out.get('kontroly')}), zopakuj "
-                             "p2_kalibrace.py")
+    cesty (common.kalibrace_p2). Vraci {"R_B_do_A", "t_B_do_A_mm", "zdroj", "kamery", "kontroly", "v_poradku"};
+    kdyz vysledek chybi, nema kalibraci nebo neprosel kontrolou (v_poradku), vyhodi KalibraceChyba (zivy beh
+    nepokracuje). Starsi vysledek se nepouzije."""
+    out, cesta = common.kalibrace_p2(captures, cesta, jen_v_poradku=True)
     v = out["vysledek"]
     return {"R_B_do_A": v["R_B_do_A"], "t_B_do_A_mm": v["t_B_do_A_mm"], "zdroj": str(cesta),
             "kamery": out.get("kamery"), "kontroly": out.get("kontroly"), "v_poradku": True}

@@ -45,13 +45,19 @@ class Okamzik:
         return cv2.imread(str(self.ir_cesta(role, kanal)), cv2.IMREAD_UNCHANGED)
 
 
+def kamery_behu(meta):
+    """Role kamer a fps z meta.json mereni dvema kamerami: ({"A": serial, "B": serial}, fps). Role z "role"
+    kamery, jinak podle poradi v meta["cameras"] (A, B)."""
+    serials = {v.get("role", r): s for r, (s, v) in zip("AB", meta["cameras"].items())}
+    return serials, next(iter(meta["cameras"].values()))["fps"]
+
+
 class Prehrani:
     """Ulozeny beh jako zdroj okamziku: meta (meta.json), kalibrace A-B, serials a okamziky() v poradi."""
 
     def __init__(self, slozka, meta, kalibrace, druh):
         self.slozka, self.meta, self.kalibrace, self.druh = Path(slozka), meta, kalibrace, druh
-        self.serials = {v.get("role", r): s for r, (s, v) in zip("AB", meta["cameras"].items())}
-        self.fps = next(iter(meta["cameras"].values()))["fps"]
+        self.serials, self.fps = kamery_behu(meta)
 
     def okamziky(self, n=None):
         """Okamziky v poradi (generator), nejvys n."""
@@ -143,8 +149,7 @@ class ZapisBehu:
         self.slozka.mkdir(parents=True, exist_ok=True)
         if (self.slozka / "meta.json").exists() or (self.slozka / OKAMZIKY).exists():
             raise FileExistsError(f"{self.slozka}: beh uz existuje, neprepisuje se")
-        self.serials = {v.get("role", r): s for r, (s, v) in zip("AB", meta["cameras"].items())}
-        self.fps = next(iter(meta["cameras"].values()))["fps"]
+        self.serials, self.fps = kamery_behu(meta)
         (self.slozka / "meta.json").write_text(json.dumps(meta, indent=2, default=_json), encoding="utf-8")
         self.index = 0
 

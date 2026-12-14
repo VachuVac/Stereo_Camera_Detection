@@ -50,8 +50,7 @@ def draw_edges(img, edges, R, t, K, col):
 
 
 def panel(folder, serial, i, edges, R, t, pts, other, title):
-    serial, (fx, cx, cy, _) = F.camera_params(folder, serial)
-    K = np.array([[fx, 0, cx], [0, fx, cy], [0, 0, 1]])
+    serial, (K, _) = F.camera_params(folder, serial)
     gray = cv2.imread(str(folder / f"{serial}_ir1_{i:03d}.png"), cv2.IMREAD_GRAYSCALE)
     img = cv2.cvtColor(cv2.resize(gray, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC), cv2.COLOR_GRAY2BGR)
     img = (img * 0.7).astype(np.uint8)

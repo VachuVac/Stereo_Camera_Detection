@@ -53,6 +53,19 @@ def test_kalibrace_se_nepovedla(tmp_path):
         Z.kalibrace_p2(tmp_path)
 
 
+def test_spolecne_hledani_kalibrace_p2_neprosla_kontrolou_jen_kdyz_se_vyzaduje(tmp_path):
+    """common.kalibrace_p2 (zivy beh a p3): nejnovejsi vysledek p2 cely; kontrola v_poradku jen na zadost."""
+    import common
+    p2_vysledek(tmp_path, "20261210_100000_kalibrace")
+    nova = p2_vysledek(tmp_path, "20261214_100000_kalibrace", v_poradku=False)
+    out, cesta = common.kalibrace_p2(tmp_path, jen_v_poradku=False)
+    assert cesta == nova and out["v_poradku"] is False and "vysledek" in out
+    with pytest.raises(common.KalibraceChyba, match="neprosla kontrolou"):
+        common.kalibrace_p2(tmp_path)
+    assert common.nejnovejsi_vysledek("calib_pair.json", "*_kalibrace", tmp_path) == nova
+    assert common.nejnovejsi_vysledek("setup.json", "*_viditelnost", tmp_path) is None
+
+
 class Hodiny:
     """Napodobeny cas (s): cekani ho jen posune."""
 

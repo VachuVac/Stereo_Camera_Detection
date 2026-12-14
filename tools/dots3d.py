@@ -248,10 +248,9 @@ def main():
     serial, cam = camera(meta, args.serial)
     if any(cam["intrinsics"]["ir1"][key] != cam["intrinsics"]["ir2"][key] for key in ("fx", "ppx", "ppy")):
         print("Pozor: intrinsiky L a P se lisi, snimky asi nejsou rektifikovane.", file=sys.stderr)
-    k = cam["intrinsics"]["ir1"]
-    baseline_mm = abs(cam["extrinsics_ir1_to_ir2"]["translation_m"][0]) * 1000
-    fx, cx, cy = k["fx"], k["ppx"], k["ppy"]
-    K = np.array([[fx, 0, cx], [0, fx, cy], [0, 0, 1]])
+    from calib2cam import camera_geometry
+    K, baseline_mm = camera_geometry(cam)
+    fx, cx, cy = K[0, 0], K[0, 2], K[1, 2]
     frame = meta["frames"][args.index]
 
     img_l = cv2.imread(str(args.folder / f"{serial}_ir1_{args.index:03d}.png"), cv2.IMREAD_GRAYSCALE)

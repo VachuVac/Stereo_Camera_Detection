@@ -22,6 +22,9 @@ CHARUCO = {"squares": (11, 8), "square_mm": 32.0, "marker_mm": 24.0, "dictionary
 CHARUCO_A4 = {"squares": (9, 6), "square_mm": 29.0, "marker_mm": 21.0, "dictionary": "DICT_5X5_100"}
 BOARDS = {"A3": CHARUCO, "A4": CHARUCO_A4}
 
+# Model bloku pro lokalizator (zivy beh, prehrani, vyhodnoceni videa), relativne ke koreni dat
+MODEL = Path("test_object") / "mesh_v2026_osy.stl"
+
 
 def charuco_board(spec=CHARUCO):
     """cv2.aruco.CharucoBoard podle spec, delky v mm."""
@@ -139,6 +142,32 @@ def new_capture_folder(test):
     folder = CAPTURES / f"{datetime.now():%Y%m%d_%H%M%S}_{test}"
     folder.mkdir(parents=True)
     return folder
+
+
+def nejnovejsi_vysledek(nazev, vzor, captures=CAPTURES):
+    """Nejnovejsi captures/<vzor>/results/<nazev> nebo None (nazvy slozek zacinaji casem)."""
+    found = sorted(Path(captures).glob(f"{vzor}/results/{nazev}"), key=lambda f: f.parts[-3])
+    return found[-1] if found else None
+
+
+class KalibraceChyba(Exception):
+    """Kalibrace A-B z p2 chybi, nepovedla se nebo neprosla kontrolou."""
+
+
+def kalibrace_p2(captures=CAPTURES, cesta=None, jen_v_poradku=True):
+    """Vysledek p2 (calib_pair.json) ze zadane cesty, jinak nejnovejsi v captures/<cas>_kalibrace/results/.
+    Vraci (cely obsah calib_pair.json, cesta). KalibraceChyba, kdyz chybi nebo nema vysledek; s jen_v_poradku
+    i kdyz neprosel kontrolou (v_poradku). Starsi vysledek se misto nejnovejsiho nepouzije."""
+    cesta = Path(cesta) if cesta else nejnovejsi_vysledek("calib_pair.json", "*_kalibrace", captures)
+    if cesta is None:
+        raise KalibraceChyba(f"Chybi kalibrace A-B v {captures}, nejdriv spust python tools/p2_kalibrace.py")
+    out = json.loads(cesta.read_text(encoding="utf-8"))
+    if "vysledek" not in out:
+        raise KalibraceChyba(f"Kalibrace {cesta} se nepovedla ({out.get('chyba', '?')}), zopakuj p2_kalibrace.py")
+    if jen_v_poradku and not out.get("v_poradku"):
+        raise KalibraceChyba(f"Kalibrace {cesta} neprosla kontrolou ({out.get('kontroly')}), zopakuj "
+                             "p2_kalibrace.py")
+    return out, cesta
 
 
 def kalibrace_ab(otaceni_json):

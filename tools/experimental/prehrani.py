@@ -40,8 +40,8 @@ from calib_pair import mean_rotation, rot_angle  # noqa: E402
 from lokalizator import DET, SLED, SYM, Lokalizator, fit_ze_startu, odchylka  # noqa: E402
 
 import okamziky  # noqa: E402
+from common import MODEL  # noqa: E402
 
-MODEL = Path("test_object") / "mesh_v2026_osy.stl"
 TOL_MM, TOL_ST = 5.0, 1.0                    # uspech / falesna poloha: do 5 mm a 1 st (modulo 180 st)
 SHODA_MM, SHODA_ST = 0.1, 0.05               # prehrana poloha = ulozena (jiny pocitac, zaokrouhleni)
 

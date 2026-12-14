@@ -54,7 +54,7 @@ def main():
     res = args.folder / "results"
     vy = vystupy_dir(args.folder)
     serial, cam = camera_params(args.folder, args.serial)
-    fx, _, _, base = cam
+    fx, base = cam[0][0, 0], cam[1]
     d = np.load(res / f"fit_{args.ref}_points.npz")
     used = (d["label"] == 4) & (np.abs(d["resid"]) < 900)
     px_ref, rot, t = d["px"][used], d["rot"], d["t"]

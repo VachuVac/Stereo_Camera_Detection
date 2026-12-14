@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 
 import dots3d as D
-from common import CAPTURES
+from common import CAPTURES, nejnovejsi_vysledek
 
 WHITE, BLACK, GREEN, RED = (255, 255, 255), (0, 0, 0), (0, 220, 0), (0, 0, 255)
 MOVE_LIMIT_PX = 0.5
@@ -26,9 +26,8 @@ def add_stream_args(p):
 
 
 def latest(name, pattern):
-    """Nejnovejsi captures/<pattern>/results/<name> nebo None (nazvy slozek zacinaji casem)."""
-    found = sorted(CAPTURES.glob(f"{pattern}/results/{name}"), key=lambda f: f.parts[-3])
-    return found[-1] if found else None
+    """Nejnovejsi captures/<pattern>/results/<name> nebo None (common.nejnovejsi_vysledek)."""
+    return nejnovejsi_vysledek(name, pattern, CAPTURES)
 
 
 def load_setup(args, path=None):

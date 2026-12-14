@@ -188,13 +188,11 @@ def main():
     if not setup:
         print("Chybi setup.json, nejdriv spust python tools/p1_viditelnost.py", file=sys.stderr)
         return 1
-    calib_path = args.calib or R.latest("calib_pair.json", "*_kalibrace")
-    if calib_path is None:
-        print("Chybi kalibrace, nejdriv spust python tools/p2_kalibrace.py", file=sys.stderr)
-        return 1
-    calib = json.loads(Path(calib_path).read_text(encoding="utf-8"))
-    if "vysledek" not in calib:
-        print(f"Kalibrace {calib_path} se nepovedla, zopakuj p2.", file=sys.stderr)
+    from common import KalibraceChyba, kalibrace_p2
+    try:                                    # kontrola v_poradku jen varuje (nize)
+        calib, calib_path = kalibrace_p2(cesta=args.calib, jen_v_poradku=False)
+    except KalibraceChyba as e:
+        print(e, file=sys.stderr)
         return 1
     if calib.get("kamery", setup["kamery"]) != setup["kamery"]:
         print("Kalibrace a setup maji jine kamery nebo prohozene role A a B, zopakuj p2.", file=sys.stderr)

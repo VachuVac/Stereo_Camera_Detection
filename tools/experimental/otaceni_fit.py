@@ -74,7 +74,7 @@ def all_dots(folder, meta, indices, pool):
         K, base = camera_geometry(meta["cameras"][s])
         for i in indices:
             keys.append((role, i))
-            jobs.append((str(folder), s, i, (K[0, 0], K[0, 2], K[1, 2], base)))
+            jobs.append((str(folder), s, i, (K, base)))
     d = dict(zip(keys, pool.map(dots, jobs, chunksize=4)))
     cache.parent.mkdir(exist_ok=True)
     np.savez(cache, **{f"{r}{i}": v for (r, i), v in d.items()})

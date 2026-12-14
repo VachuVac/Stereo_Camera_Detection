@@ -54,13 +54,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import otaceni_fit as O  # noqa: E402
 from capture_meta import load_meta  # noqa: E402
-from common import geometrie_kamer, kalibrace_ab  # noqa: E402
+from common import MODEL, geometrie_kamer, kalibrace_ab  # noqa: E402
 from fit_stl import ROOT  # noqa: E402
 from lokalizator import (DET, SLED, ZTRATA_BODU, ZTRATA_PCT, Lokalizator, fit_ze_startu,  # noqa: E402
                          odchylka, rot, ztrata)
 
 SERIE0 = "20261211_163245_otaceni_0"            # prvni slozka serie, v ni otaceni.json (kalibrace, reference)
-MODEL = Path("test_object") / "mesh_v2026_osy.stl"
 TOL_MM, TOL_ST = 5.0, 1.0                       # uspech: stred do 5 mm a natoceni do 1 st (modulo 180 st)
 
 
