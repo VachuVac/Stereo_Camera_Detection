@@ -94,9 +94,10 @@ Pojmy v [CONTEXT.md](../CONTEXT.md). Rozhodnutí v PLAN.md oddíl 8 (2026-12-14)
 - [x] Detekce na 13 polohách série (úkol 02, LOG.md 2026-12-14): 130 z 130 párů do 5 mm / 1° od fitu bez desky, žádná falešná poloha, 2–7 s na detekci (1 jádro). Pevné parametry `DET` v nástroji; falešné polohy na kulatém stole vyřadila až kontrola rozporu (body vedle horní plochy, před a za modelem)
 - [x] Sledování a přehrání videa z 2026-12-11 (úkol 03, LOG.md 2026-12-14): proti dosavadnímu fitu 1027 z 1030 (99,7 %), proti fitu bez desky 1030 z 1030; jedna detekce (snímek 0), pak sledování bez ztráty; sledování 0,23 s na snímek (medián, 1 jádro), detekce 3,2 s. Parametry `SLED` v nástroji; ve sledování se nepočítají body před modelem (ruce)
 - [ ] Nesrovnalost pro uživatele: 3 snímky videa (176, 180, 288) jsou od dosavadního fitu 1,04–1,25°, ale od fitu bez desky ze startu v referenci ≤ 0,06°; špičky jsou v referenci (fit s deskou). Rozhodnout, zda na videu počítat úspěch proti fitu bez desky jako u série
-- [ ] Baseline: „blok tu není“ (úkol 04); deska ChArUco zakázaná. Cesta „ztráta sledování → detekce“ se na videu neověřila (blok vidět stále)
-- [ ] Vyhodnocení proti dosavadnímu fitu: do 5 mm a 1° (modulo 180°), cíl ≥ 99 % snímků, žádná falešná poloha; čas na snímek jen informativně
-- [ ] Ověřit „blok tu není“ na snímcích z 2026-12-11 bez bloku (pokud jsou)
+- [x] Baseline: sledování (úkol 03) a „blok tu není“ (úkol 04) hotové; deska ChArUco zakázaná. Pozor: cesta „ztráta sledování → detekce“ se na videu neověřila (blok vidět stále)
+- [x] Vyhodnocení proti dosavadnímu fitu: do 5 mm a 1° (modulo 180°), cíl ≥ 99 % snímků, žádná falešná poloha; čas na snímek jen informativně (série úkol 02, video úkol 03; na videu 3 snímky mimo jen kvůli referenci, viz nesrovnalost výše)
+- [x] Ověřit „blok tu není“ (úkol 04, LOG.md 2026-12-14): snímky bez bloku se stejnou polohou kamer nejsou, body bloku uměle odebrané → 0 falešných poloh z 364 (série 130 + video 52, dvě šíře odebrání). Rezerva kontroly rozporu proti stolu 84 vs. práh 65
+- [ ] Nesrovnalost pro uživatele (úkol 04): při částečně odebraném bloku (jen horní plocha, chybějící boky nebo část délky) vrací detekce polohu posunutou o 5–20 mm, u chybějící části délky až 75 mm. Navrženo: kontrola určenosti polohy před vrácením výsledku a test na skutečně zakrytém bloku
 - [ ] Spustit na živých kamerách na notebooku (až uživatel řekne, že jsme ready)
 
 ## Připomínat uživateli (až bude detekce z obou kamer spolehlivá)

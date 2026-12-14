@@ -32,6 +32,24 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-14 – Detekce v živém obraze – „blok tu není“ (úkol 04)
+- **Snímky bez bloku z 2026-12-11 se stejnou polohou kamer neexistují.** Prověřeno (`meta.json`, LOG, IR obraz): `20261211_135940_viditelnost`, `141029_overeni_prepinani`, `141044_overeni_prepinani`, `142125_viditelnost`, `150000_viditelnost` (blok je ve všech, jiná poloha kamer), `152616_svetlo_bez_emitoru` (1 pár bez emitorů, žádné tečky, jiná poloha kamer), `160240/160316/160334_otaceni_0` (blok, kamery se pak posunuly), `165232_video_zkouska` (stejná sestava jako série, ale blok je v záběru). Proto se body bloku z 3D teček **uměle odebraly**.
+- Data: série `captures/20261211_163245_otaceni_0` … `captures/20261211_164202_otaceni_-60` (13 poloh × páry AB 1–10 = 130 vstupů) a video `captures/20261211_170505_video_otaceni` (každý 20. snímek = 52 snímků, B nejbližší časem, uživatel u bloku a v záběru), 3D tečky z `results/tecky.npz` (surová data beze změny). Poloha bloku pro odebrání = (b) fit bez desky ze startu v referenci na stejném páru (série: `otaceni.json`, video: `results/otaceni_video.json`).
+- Výstup: `vystupy/detekce_live/bez_bloku/` (`bez_bloku.md` tabulky a parametry, `bez_bloku.json` všech 2 912 detekcí, `obrazky/` každá falešná poloha a ukázky odebrání). Příkaz: `python tools/experimental/detekce_live.py bez_bloku --data F:/beton_snimani` (60 procesů, 295 s). Parametry detekce `DET` beze změny.
+- Varianty (každá novým lokalizátorem, jen detekce): úplné odebrání bodů do 10 nebo 20 mm od povrchu modelu a uvnitř obalu; částečné z bodů do 20 mm: náhodně ponecháno 2–75 %, ponechaná část délky od jednoho konce 25/50/75 %, jen horní plocha, bez horní plochy, jen boky.
+- Očekávání: úplné odebrání → vždy „blok tu není“; kulatý stůl (falešné polohy z úkolu 02) zamítne kontrola rozporu. Částečné: poloha se vrátí až od ~150 bodů do 5 mm (práh), bez záruky správnosti při chybějících stěnách.
+- Výsledek, **úplné odebrání: 0 falešných poloh z 364** (130 + 52 vstupů × 2 varianty), vždy „blok tu není“. Na 35 ze 130 párů série a 8–10 z 52 snímků videa prošel prahem kvality fit na kulatém stole (až 564 bodů do 5 mm) a zamítla ho jen kontrola rozporu: nejmenší rozpor zamítnutého fitu 84 (práh 65; v úkolu 02 bylo minimum stolu 89). Ruce a tělo uživatele ve videu falešnou polohu nedaly.
+- Výsledek, částečné odebrání (série / video, nalezeno → z toho mimo 5 mm / 1°):
+  - náhodně ponecháno ≤ 20 % (≤ ~110 bodů bloku): vždy „blok tu není“; 30 %: 3/130 a 9/52 nalezeno; 40 %: 52/130 a 40/52; 50 %: 93/130 a 52/52; 75 %: vše. Mimo toleranci 1–6 na variantu, všechny blízko (≤ 4,7 mm, ≤ 1,8°): řídká data, ne hrubá chyba.
+  - jen horní plocha: nalezeno 127/130 a 52/52, z toho 84 a 34 mimo toleranci, posun 7 mm medián, max 15 mm, natočení ≤ 1,8° (horní plocha sama neurčí polohu podél délky a napříč).
+  - bez horní plochy / jen boky: nalezeno 52/41 ze 130 a 23/20 z 52, mimo toleranci 15/12 a 8/6, max 19–21 mm, 4,5°.
+  - ponechaná část délky 50 %: nalezeno 27/130 a 8/52, z toho 11 a 4 **hrubě** vedle (až 75 mm podél délky, 3,7°); 75 %: 118/130 a 45/52, 10 a 7 mimo, až 69 mm. Model se posune do místa, kde jsou body odebrané.
+- Hodnocení: **splněno pro úplné odebrání** (žádná falešná poloha, i se stolem a uživatelem v záběru). Rezerva kontroly rozporu proti stolu je jen 84 vs. 65 (dřív 89). Částečné odebrání ukazuje, že lokalizátor nemá kontrolu, zda body polohu určují: při chybějících stěnách nebo konci vrací polohu posunutou o 5–20 mm, při chybějící části délky až 75 mm. **Výhrada k metodě:** umělé odebrání nechá na místě bloku prázdno, kdežto skutečné zakrytí přidá body před modelem (ruka) a skutečně chybějící blok odhalí podlahu nebo stoličku za modelem; kontrola rozporu by tedy ve skutečnosti část těchto poloh zamítla. Hrubé chyby u části délky jsou proto horní odhad.
+- Detekce nezměněna (jen se do kvality zapisuje `rozpor_min_vyrazeny`); série po změně znovu: 130/130, 0 falešných.
+- Další krok: návrh pro uživatele – kontrola určenosti polohy (např. podmíněnost ICP podél délky, pokrytí obou konců horní plochy body) před vrácením výsledku; ověřit na skutečně zakrytém bloku (ruka, jen část v záběru).
+
+---
+
 ## 2026-12-14 – Detekce v živém obraze – detekce na 13 polohách série (úkol 02)
 - Data: série po 10° z 2026-12-11 `captures/20261211_163245_otaceni_0` … `captures/20261211_164202_otaceni_-60` (13 poloh × páry AB 1–10 = 130 vstupů, 3D tečky z `results/tecky.npz`), reference `captures/20261211_163245_otaceni_0/results/otaceni.json`, model `test_object/mesh_v2026_osy.stl`.
 - Výstup: `vystupy/detekce_live/serie/` (`serie.md` tabulky a parametry, `serie.json` všechny detekce, `obrazky/<úhel>_par01.png` obrys modelu z lokalizátoru přes jasný IR pár A a B s tečkami páru 1). Příkaz: `python tools/experimental/detekce_live.py serie --data F:/beton_snimani` (60 procesů, 25 s). Dva běhy dají stejné polohy i kvalitu (liší se jen čas).

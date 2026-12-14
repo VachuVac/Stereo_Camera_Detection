@@ -20,6 +20,11 @@ Rezimy:
           samostatna detekce na kazdem N-tem snimku (--detekce-krok). video.md/json/png a obrazky (zacatek, stred,
           konec, nejhorsi snimky, detekce, falesne polohy, nenalezeni).
 
+  bez_bloku  Blok tu neni (ticket 04): snimky bez bloku se stejnou kalibraci z 2026-12-11 nejsou, proto se body
+          bloku (do D mm od modelu v poloze (b)) z 3D tecek umele odeberou: 130 paru serie a kazdy --video-krok
+          snimek videa (blok v rukou). Uplne odebrani musi dat "blok tu neni"; castecne (nahodny podil, cast delky,
+          jen nektere steny) ukaze, kdy se poloha vrati a jestli je spravna.
+
 Detekce (Lokalizator.detekce, parametry DET pevne a vypsane ve vystupu): podlaha RANSAC -> vrstvy rovnobezne
 s podlahou -> shluky ve vrstve velikosti horni plochy bloku -> hlavni osa -> 9 startu na kandidata (stoceni
 -10/0/+10 st x napric -25/0/+25 mm) -> fit -> od fitu s nejvic body do 5 mm prvni, ktery ma >= 150 takovych bodu
@@ -40,6 +45,7 @@ Spusteni:
   python tools/experimental/detekce_live.py serie --data F:/beton_snimani --pary 1 --bez-obrazku   (rychla zkouska)
   python tools/experimental/detekce_live.py video --data F:/beton_snimani
   python tools/experimental/detekce_live.py video --data F:/beton_snimani --snimku 50 --bez-obrazku   (rychla zkouska)
+  python tools/experimental/detekce_live.py bez_bloku --data F:/beton_snimani --pary 1 --video-krok 200 --bez-obrazku
 """
 import argparse
 import json
@@ -151,6 +157,7 @@ class Lokalizator:
             if q["rozpor"] <= DET["rozpor_max"]:
                 return Vysledek(*normalizuj_detekce(R, t), "detekce", dict(q, **info))
             info["vyrazeno_rozpor"] += 1
+            info["rozpor_min_vyrazeny"] = min(info.get("rozpor_min_vyrazeny", 10 ** 9), q["rozpor"])
         q = dict(fity[0][2], **info) if fity else dict({"bodu": 0, "bodu5": 0}, **info)
         return Vysledek(None, None, "detekce", q)
 
@@ -1005,24 +1012,239 @@ def kresli_video(data, model_path, calib_path, meta, rows, ref, vyber, out, work
             print(f"obrazek {path}", flush=True)
 
 
+# ---------- bez bloku: body bloku umele odebrane (ticket 04) ----------
+
+ODEBRANI_MM = (10, 20)                               # uplne odebrani: body do D mm od povrchu modelu nebo uvnitr
+PONECHAT = (0.02, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.75)    # castecne: nahodny podil ponechanych bodu bloku
+DELKA = (0.25, 0.5, 0.75)                            # castecne: ponechana cast delky bloku (od konce -y)
+STENY = ("jen_horni", "bez_horni", "jen_boky")       # castecne: podle steny (normala nejblizsiho bodu modelu)
+
+
+def varianty():
+    """[(nazev, druh, parametr)]; uplne odebrani D=20 mm je zaklad pro castecne varianty."""
+    out = [(f"bez_bloku_{d}mm", "uplne", d) for d in ODEBRANI_MM]
+    out += [(f"ponechano_{int(round(100 * f))}pct", "podil", f) for f in PONECHAT]
+    out += [(f"delka_{int(round(100 * f))}pct", "delka", f) for f in DELKA]
+    out += [(s, "stena", s) for s in STENY]
+    return out
+
+
+def body_bloku(model, xyz, R, t, d):
+    """Maska bodu bloku v poloze (R, t): do d mm od povrchu modelu nebo uvnitr obalu modelu; normala nejblizsiho
+    bodu modelu (v osach modelu) a souradnice v osach modelu."""
+    q = (xyz - t) @ R
+    j = model.nearest(q, O.SAMPLES)
+    p, nrm = model.levels[O.SAMPLES]
+    far = np.linalg.norm(q - p[j], axis=1)
+    inside = ((q > model.lo) & (q < model.hi)).all(1)
+    return (far < d) | inside, nrm[j], q
+
+
+def odeber(model, a, b, Rc, tc, R, t, druh, par, seed):
+    """Vrati (a, b) s odebranymi body bloku podle varianty; body mimo blok zustavaji beze zmeny."""
+    xyz = np.r_[np.asarray(a, float), np.asarray(b, float) @ Rc.T + tc]
+    blok, nrm, q = body_bloku(model, xyz, R, t, par if druh == "uplne" else ODEBRANI_MM[-1])
+    keep_blok = np.zeros(len(xyz), bool)
+    if druh == "podil":
+        keep_blok = np.random.default_rng(seed).random(len(xyz)) < par
+    elif druh == "delka":
+        keep_blok = q[:, 1] < model.lo[1] + par * (model.hi[1] - model.lo[1])
+    elif druh == "stena":
+        top = nrm[:, 2] > 0.7
+        keep_blok = {"jen_horni": top, "bez_horni": ~top, "jen_boky": np.abs(nrm[:, 0]) > 0.7}[par]
+    keep = ~blok | keep_blok
+    na = len(a)
+    return np.asarray(a)[keep[:na]], np.asarray(b)[keep[na:]], int(blok.sum()), int((blok & keep_blok).sum())
+
+
+def bez_bloku_vstupy(data, video_krok):
+    """[(zdroj, slozka, index A, index B, R_ref, t_ref)]: 130 paru serie (reference serie) a kazdy video_krok-ty
+    snimek videa (reference = dosavadni fit videa, otaceni_video.json; B nejblizsi casem)."""
+    _, poses = serie(data)
+    out = [("serie", name, i, i, R, t) for name, R, t in poses for i in PARY]
+    vid = json.loads((data / "captures" / VIDEO / "results" / "otaceni_video.json").read_text(encoding="utf-8"))
+    for k, s in enumerate(vid["snimky"]):
+        if k % video_krok == 0 and "R" in s:
+            out.append(("video", VIDEO, s["index"], s["index_B"], np.array(s["R"]), np.array(s["t"])))
+    return out
+
+
+def bez_bloku_job(job):
+    """Pro jeden vstup: (b) fit bez desky ze startu v referenci na plnych datech, pak pro kazdou variantu
+    odebrani novy lokalizator (jen detekce). Vraci radky."""
+    data, model_path, calib_path, zdroj, slozka, ia, ib, R_ref, t_ref = job
+    cv2.setNumThreads(1)
+    with np.load(Path(data) / "captures" / slozka / "results" / "tecky.npz") as z:
+        a, b = z[f"A{ia}"], z[f"B{ib}"]
+    lok = Lokalizator.ze_souboru(model_path, calib_path)
+    ref = lok.fit_od(a, b, R_ref, t_ref)                      # (b): spravna poloha na tomto paru
+    rows = []
+    for k, (nazev, druh, par) in enumerate(varianty()):
+        a2, b2, n_blok, n_ponech = odeber(lok.model, a, b, lok.Rc, lok.tc, ref.R, ref.t, druh, par, ia * 100 + k)
+        lok = Lokalizator.ze_souboru(model_path, calib_path) if k else lok
+        t1 = time.perf_counter()
+        v = lok.lokalizuj(a2, b2)
+        row = {"zdroj": zdroj, "slozka": slozka, "index_A": ia, "index_B": ib, "varianta": nazev, "druh": druh,
+               "bodu_bloku": n_blok, "ponechano_bloku": n_ponech, "bodu_celkem": len(a2) + len(b2),
+               "nalezen": v.nalezen, "kvalita": v.kvalita, "cas_s": round(time.perf_counter() - t1, 2),
+               "ref_R": ref.R.round(6).tolist(), "ref_t": ref.t.round(3).tolist()}
+        if v.nalezen:
+            g = odchylka((v.R, v.t), (ref.R, ref.t))
+            row.update(R=v.R.round(6).tolist(), t=v.t.round(3).tolist(), od_ref=[round(x, 2) for x in g],
+                       spravne=uspech(g))
+        rows.append(row)
+    return rows
+
+
+def bez_bloku_rezim(args):
+    data = args.data
+    calib_path, poses = serie(data)
+    model_path = data / MODEL
+    out = data / "vystupy" / "detekce_live" / "bez_bloku"
+    (out / "obrazky").mkdir(parents=True, exist_ok=True)
+    vstupy = bez_bloku_vstupy(data, args.video_krok)
+    if args.pary:
+        pary = {int(x) for x in args.pary.split(",")}
+        vstupy = [v for v in vstupy if v[0] == "video" or v[2] in pary]
+    print("Parametry detekce (pevne):", json.dumps(DET), flush=True)
+    print(f"{len(vstupy)} vstupu x {len(varianty())} variant", flush=True)
+    jobs = [(str(data), str(model_path), str(calib_path), *v) for v in vstupy]
+    t0 = time.time()
+    with ProcessPoolExecutor(min(args.workers, len(jobs))) as pool:
+        rows = [r for rr in pool.map(bez_bloku_job, jobs) for r in rr]
+    print(f"{len(rows)} detekci za {time.time() - t0:.0f} s", flush=True)
+
+    def popis(r):
+        return f"{r['zdroj']} {r['slozka'].split('_', 2)[-1]} A{r['index_A']}/B{r['index_B']}"
+
+    lines = [f"# Blok tu neni: body bloku umele odebrane ({time.strftime('%Y-%m-%d %H:%M')})", "",
+             "Snimky bez bloku se stejnou polohou kamer a kalibraci z 2026-12-11 neexistuji, proto se body bloku "
+             "odeberou z 3D tecek (`results/tecky.npz`, surova data beze zmeny). Poloha bloku pro odebrani = (b) fit "
+             "bez desky ze startu v referenci na stejnem paru (serie: reference serie; video: `otaceni_video.json`).",
+             f"Vstupy: serie `{SERIE0}` ... 13 poloh x pary AB {sorted({v[2] for v in vstupy if v[0] == 'serie'})}; "
+             f"video `{VIDEO}` kazdy {args.video_krok}. snimek ({sum(v[0] == 'video' for v in vstupy)} snimku, "
+             "blok drzi uzivatel rukama). Kazda varianta novym lokalizatorem (jen detekce, bez pameti).",
+             f"Spravne = do {TOL_MM:g} mm a {TOL_ST:g} st (modulo 180 st) od (b). Falesna poloha = nalezeno, ale "
+             "ne spravne (u uplneho odebrani je kazde nalezeni falesne).", "",
+             "Varianty: `bez_bloku_Dmm` = odebrany body do D mm od povrchu modelu a uvnitr obalu; ostatni z bodu "
+             f"bloku do {ODEBRANI_MM[-1]} mm ponechaji: `ponechano_X` nahodny podil X, `delka_X` cast delky od "
+             "konce -y modelu, `jen_horni` / `bez_horni` / `jen_boky` podle normaly nejblizsiho bodu modelu.", "",
+             "Parametry detekce (pevne):", "", "```", *(f"{k}: {v}" for k, v in DET.items()), "```", "",
+             "## Souhrn po variantach", "",
+             "| varianta | zdroj | vstupu | ponechano bodu bloku (median) | nalezeno | spravne | falesne | "
+             "blok tu neni | max od (b) mm / st | cas median s |", "|---" * 10 + "|"]
+    for nazev, druh, _ in varianty():
+        for zdroj in ("serie", "video"):
+            rr = [r for r in rows if r["varianta"] == nazev and r["zdroj"] == zdroj]
+            if not rr:
+                continue
+            ff = [r for r in rr if r["nalezen"]]
+            ok = [r for r in ff if r["spravne"] and druh != "uplne"]
+            mx = (f"{max(r['od_ref'][0] for r in ff):.1f} / {max(r['od_ref'][1] for r in ff):.1f}" if ff else "-")
+            lines.append(f"| {nazev} | {zdroj} | {len(rr)} | {int(np.median([r['ponechano_bloku'] for r in rr]))} | "
+                         f"{len(ff)} | {len(ok)} | {len(ff) - len(ok)} | {len(rr) - len(ff)} | {mx} | "
+                         f"{np.median([r['cas_s'] for r in rr]):.1f} |")
+    falesne = [r for r in rows if r["nalezen"] and (r["druh"] == "uplne" or not r["spravne"])]
+    lines += ["", "## Falesne polohy (kazda zvlast)", ""]
+    lines += [f"- {r['varianta']}, {popis(r)}: od (b) {r['od_ref'][0]} mm / {r['od_ref'][1]} st, ponechano bloku "
+              f"{r['ponechano_bloku']}, kvalita {r['kvalita']}" for r in falesne] or ["- zadne"]
+    uplne = [r for r in rows if r["druh"] == "uplne"]
+    lines += ["", "## Uplne odebrani: nejlepsi zamitnuty fit (blizko prahu?)", "",
+              f"- bodu5 max {max(r['kvalita'].get('bodu5', 0) for r in uplne)} (prah {DET['prah_bodu5']}), "
+              f"kandidatu max {max(r['kvalita'].get('kandidatu', 0) for r in uplne)}, vyrazeno kontrolou rozporu "
+              f"celkem {sum(r['kvalita'].get('vyrazeno_rozpor', 0) for r in uplne)} fitu.", "",
+              "| varianta | zdroj | vstupu s vyrazenym fitem | rozpor vyrazenych min | bodu5 nejlepsiho min / max |",
+              "|---|---|---|---|---|"]
+    for nazev in sorted({r["varianta"] for r in uplne}):
+        for zdroj in ("serie", "video"):
+            rr = [r for r in uplne if r["varianta"] == nazev and r["zdroj"] == zdroj]
+            if rr:
+                rz = [r["kvalita"]["rozpor_min_vyrazeny"] for r in rr if "rozpor_min_vyrazeny" in r["kvalita"]]
+                lines.append(f"| {nazev} | {zdroj} | {len(rz)} | {min(rz) if rz else '-'} | "
+                             f"{min(r['kvalita'].get('bodu5', 0) for r in rr)} / "
+                             f"{max(r['kvalita'].get('bodu5', 0) for r in rr)} |")
+    lines += [""]
+    text = "\n".join(lines) + "\n"
+    (out / "bez_bloku.md").write_text(text, encoding="utf-8")
+    (out / "bez_bloku.json").write_text(json.dumps({
+        "parametry": {"data": str(data), "kalibrace": str(calib_path), "model": str(model_path),
+                      "video_krok": args.video_krok, "varianty": varianty(), "detekce": DET,
+                      "tolerance_mm_st": [TOL_MM, TOL_ST]},
+        "detekce": rows}, indent=1, default=str), encoding="utf-8")
+    print(text)
+    if not args.bez_obrazku:
+        kresli_bez_bloku(data, model_path, calib_path, poses, rows, falesne, out / "obrazky", args.workers)
+    print(f"vystup: {out}")
+
+
+def kresli_bez_bloku(data, model_path, calib_path, poses, rows, falesne, out, workers):
+    """Obrazky: kazda falesna poloha (obrys z lokalizatoru) a ukazky odebrani (obrys = poloha (b), tecky po odebrani
+    do 10 mm od ni: pri uplnem odebrani zadne)."""
+    from calib2cam import camera_geometry
+    from capture_meta import load_meta
+    calib = json.loads(Path(calib_path).read_text(encoding="utf-8"))["kalibrace"]
+    Rc, tc = np.array(calib["R_B_do_A"]), np.array(calib["t_B_do_A_mm"])
+    meta = load_meta(data / "captures" / poses[0][0])
+    serials = dict(zip("AB", meta["cameras"]))
+    geo = {r: camera_geometry(meta["cameras"][s]) for r, s in serials.items()}
+    import otaceni_grafika as GR
+    org = GR.origins([{"R": R, "t": t} for _, R, t in poses], calib, geo, np.zeros(3))
+    model = O.Model(model_path)
+    ukazky = [r for r in rows if r["varianta"] in ("bez_bloku_20mm", "ponechano_10pct", "delka_50pct", "jen_horni")
+              and ((r["zdroj"] == "serie" and r["index_A"] == 1 and r["slozka"].endswith(("_0", "_60", "_-60")))
+                   or (r["zdroj"] == "video" and r["index_A"] in (1, 501, 1001)))]
+    jobs = []
+    for r, druh in [(r, "falesna") for r in falesne] + [(r, "ukazka") for r in ukazky]:
+        folder = data / "captures" / r["slozka"]
+        with np.load(folder / "results" / "tecky.npz") as z:
+            a, b = z[f"A{r['index_A']}"], z[f"B{r['index_B']}"]
+        k = [v[0] for v in varianty()].index(r["varianta"])
+        _, d, par = varianty()[k]
+        a, b, _, _ = odeber(model, a, b, Rc, tc, np.array(r["ref_R"]), np.array(r["ref_t"]), d, par,
+                            r["index_A"] * 100 + k)
+        R, t = (r["R"], r["t"]) if druh == "falesna" else (r["ref_R"], r["ref_t"])
+        stav = (f"FALESNA POLOHA od (b) {r['od_ref'][0]:.1f} mm / {r['od_ref'][1]:.1f} st" if druh == "falesna"
+                else "ukazka: obrys = poloha (b), " + (f"nalezeno {r['od_ref']}" if r["nalezen"] else "BLOK TU NENI"))
+        q = r["kvalita"]
+        idx = r["index_A"] if r["zdroj"] == "video" else 0          # serie: jasny snimek bez emitoru
+        jobs.append({"model": str(model_path), "calib": calib, "geo": geo, "origin": org,
+                     "img": {w: folder / f"{s}_ir1_{idx if w == 'A' else (r['index_B'] if idx else 0):03d}.png"
+                             for w, s in serials.items()},
+                     "xyz": {"A": a, "B": b}, "R": R, "t": t,
+                     "text": [f"{r['varianta']}, {popis_kratky(r)}: {stav}",
+                              f"ponechano bloku {r['ponechano_bloku']} z {r['bodu_bloku']}, bodu {q.get('bodu')}, "
+                              f"do 5 mm {q.get('do5mm_pct')} % ({q.get('bodu5')}), rozpor {q.get('rozpor')}"],
+                     "out": out / f"{druh}_{r['varianta']}_{popis_kratky(r).replace(' ', '_').replace('/', '-')}.png"})
+    if not jobs:
+        return
+    with ProcessPoolExecutor(min(workers, len(jobs))) as pool:
+        for path in pool.map(obrazek, jobs):
+            print(f"obrazek {path}", flush=True)
+
+
+def popis_kratky(r):
+    return f"{r['zdroj']} {r['slozka'].split('_')[-1]} A{r['index_A']}"
+
+
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("rezim", choices=("povodi", "serie", "video"))
+    p.add_argument("rezim", choices=("povodi", "serie", "video", "bez_bloku"))
     p.add_argument("--data", type=Path, default=O.F.ROOT if (O.F.ROOT / "captures").exists() else Path("F:/beton_snimani"),
                    help="koren s captures/, test_object/ a vystupy/, vychozi: %(default)s")
     p.add_argument("--starty", type=int, default=100, help="startu na polohu a uroven poruchy, vychozi: %(default)s")
     p.add_argument("--seed", type=int, default=0, help="seminko nahodnych startu, vychozi: %(default)s")
     p.add_argument("--pary", default="", help="serie: pary AB oddelene carkou, vychozi vsech 10")
-    p.add_argument("--bez-obrazku", action="store_true", help="serie, video: jen cisla, bez obrazku")
+    p.add_argument("--bez-obrazku", action="store_true", help="serie, video, bez_bloku: jen cisla, bez obrazku")
     p.add_argument("--snimku", type=int, default=0, help="video: jen prvnich N snimku (rychla zkouska), vychozi vsechny")
     p.add_argument("--detekce-krok", type=int, default=10,
                    help="video: navic samostatna detekce na kazdem N-tem snimku (0 = ne), vychozi: %(default)s")
     p.add_argument("--sled-rozpor", type=int, default=None,
                    help="video: prah rozporu sledovani (okoli + za modelem), -1 = nepocitat; vychozi SLED v kodu")
+    p.add_argument("--video-krok", type=int, default=20, help="bez_bloku: kazdy N-ty snimek videa, vychozi: %(default)s")
     p.add_argument("--workers", type=int, default=60, help="vychozi: %(default)s")
     return p.parse_args()
 
 
 if __name__ == "__main__":
     a = parse_args()
-    {"povodi": povodi, "serie": serie_rezim, "video": video_rezim}[a.rezim](a)
+    {"povodi": povodi, "serie": serie_rezim, "video": video_rezim, "bez_bloku": bez_bloku_rezim}[a.rezim](a)
