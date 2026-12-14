@@ -7,6 +7,7 @@ Krátkodobý pracovní seznam. Dlouhodobý plán je v [PLAN.md](PLAN.md), výsle
 ### Detekce a fit bloku v živém obrazu (od 2026-12-14)
 Pojmy v [CONTEXT.md](../CONTEXT.md), rozhodnutí v PLAN.md oddíl 8 (2026-12-14). Lokalizátor `tools/experimental/lokalizator.py`, vyhodnocení na záznamu `tools/experimental/detekce_live.py` (série 130/130, video 1030/1030, 0 falešných poloh; LOG.md 2026-12-14), úkoly v `.scratch/detekce-live/issues/`.
 - [ ] **Další cíl: živý běh na notebooku** (spec `.scratch/zivy-beh/spec.md`): nová kalibrace p2, nástroj pro živý běh, čtyřdílný test (agent ho připomene před měřením). Nástroj se píše v čisté session.
+  - Hotovo (úkol 02): zdroj okamžiků z přehrání a vyhodnocení `tools/experimental/prehrani.py`, tvar uloženého živého běhu v `docs/DATA.md` (zápis `ZapisBehu` v `tools/okamziky.py`); video z 2026-12-11 přes nový zdroj 1030/1030, 0 falešných (LOG.md 2026-12-14).
 - [ ] Nastavení a hlídání posunu kamer v živém zdroji teček (drift ~0,1 ms/min → znovu nastavit při |posun| > 2 ms)
 - [ ] Nesrovnalost (úkol 04): při částečně odebraném bloku (jen horní plocha, chybějící boky nebo část délky) vrací detekce polohu posunutou o 5–20 mm, u chybějící části délky až 75 mm. Navrženo: kontrola určenosti polohy před vrácením výsledku a test na skutečně zakrytém bloku
 - [ ] Nezkoušeno: cesta „ztráta sledování → nová detekce“ (ve videu byl blok vidět stále)

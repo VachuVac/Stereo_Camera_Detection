@@ -17,6 +17,20 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-14 – Živý běh – zdroj okamžiků z přehrání, přehrání videa z 2026-12-11 (úkol 02)
+- Kód: `tools/okamziky.py` (zdroj okamžiků: `prehrani(slozka)` pro uložený živý běh i video z 2026-12-11; `ZapisBehu` = zápis živého běhu pro úkol 03), vyhodnocení `tools/experimental/prehrani.py`, testy `tests/` (`python -m pytest tests -q`, 8 testů; pytest doplněn do `environment.yml`). Tvar uloženého živého běhu v `docs/DATA.md` (oddíl Živý běh): `meta.json` s `sync`, `kalibrace`, `lokalizator`; IR snímky, `tecky_<index>.npz`, `okamziky.jsonl` (řádek na okamžik: časy, posun, počty teček, výsledek lokalizátoru), `konec.json`. Lokalizátor, parametry a model `mesh_v2026_osy.stl` beze změny.
+- Data: `captures/20261211_170505_video_otaceni` (1030 okamžiků = snímek A + snímek B nejbližším časem, tečky z `results/tecky.npz`), kalibrace `captures/20261211_163245_otaceni_0/results/otaceni.json`.
+- Výstup: `vystupy/20261214_172204_prehrani_20261211_170505_video_otaceni/` (`prehrani.md`, `prehrani.json`, `prehrani.png`, `obrazky/`). Příkaz: `python tools/experimental/prehrani.py F:/beton_snimani/captures/20261211_170505_video_otaceni --porovnej F:/beton_snimani/vystupy/20261214_120138_detekce_live_video/video.json`.
+- Očekávání: stejně jako dosavadní vyhodnocení (`vystupy/20261214_120138_detekce_live_video/`): 1030 / 1030 do 5 mm a 1° od (b), 0 falešných poloh.
+- Výsledek: **1030 / 1030 proti (b), 0 falešných poloh, nenalezeno 0**; 1 detekce (okamžik 0), 1029× sledování, 0 ztrát. Polohy po okamžicích shodné s dosavadním přehráním 1030 / 1030 (max 0,001 mm / 0,000°). Výkyvy reference 176, 180, 288 jako dřív. Sledování medián 0,21 s, detekce 3,1 s, přehrání 219 s.
+  - Nová nezávislá reference pro živé běhy (bez desky): **samostatná detekce** (lokalizátor bez paměti) na každém okamžiku: nalezla 1030, shoda s lokalizátorem 1029, proti (b) 1029. Jediný „podezřelý“ okamžik 38: lokalizátor je od (b) 0,00 mm / 0,00°, samostatná detekce 1,73 mm / 1,01° (těsně přes toleranci). Samostatná detekce končí v okamžicích 0–400 a 800–1030 ~1,5–2 mm a 0,2–0,8° od (b) (jiné lokální minimum, známé z úkolu 02). Pro živý běh je tedy neshoda se samostatnou detekcí jen podezření k prohlédnutí, ne důkaz falešné polohy.
+  - Posun kamer −15,7 až −14,9 ms, „mimo pásmo“ všech 1030: video nemá hardwarové časy kamery A (LOG výše), skutečný posun ~0, oba vzory vidět (3D teček A 5091–5800, B 5534–6200). Rozptyl „ve stání“ se pro video nepočítá smysluplně (blok se otáčí), u živého běhu `--stani od:do`.
+- Obrázky prohlédnuty (začátek 0, střed 515, konec 1029, nejhorší 553, podezřelý 38): obrys sedí na bloku v obou kamerách.
+- Hodnocení: **splněno**, nový zdroj okamžiků dává totéž co dosavadní vyhodnocení. Napodobený živý běh (6 okamžiků videa zapsaných `ZapisBehu` s výsledky lokalizátoru) se v testu přehraje se shodnými polohami 6 / 6.
+- Další krok: úkol 03 (živý běh na notebooku) ukládá přes `ZapisBehu`, krátký zkušební běh přehrát `prehrani.py`.
+
+---
+
 ## 2026-12-14 – Synchronizace kamer – ověření nastavení posunu v `capture_2cam.py`
 - Sestava: stejná (blok na stoličce), `python tools/capture_2cam.py --test sync_overeni --emitters AB -n 30`, 12 ms, gain 16, 360 mW, `emitter_always_on` = 0.
 - Data: `captures/20261214_164747_sync_overeni`; vyhodnocení `results/vzory.json`, graf `vystupy/20261214_164747_sync_overeni/vzory.png`.
