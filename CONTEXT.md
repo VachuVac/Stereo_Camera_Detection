@@ -37,6 +37,14 @@ Výsledek, který tvrdí, že blok je nalezen, ale leží mimo toleranci od skut
 **Ruční anotace**:
 Poloha modelu určená z rohů bloku, které uživatel naklikal v obraze obou kamer. Reference nezávislá na 3D bodech.
 
+**Okamžik**:
+Jeden současný pár snímků kamer A a B a 3D tečky z nich (každá kamera ve svých souřadnicích), s časy a posunem kamer. Lokalizátor zpracuje jeden okamžik na jedno volání.
+_Avoid_: frame, snímek (když jde o obě kamery)
+
+**Posun kamer**:
+Časový rozdíl expozice kamery B proti A v ms, zabalený na periodu snímkování (±16,7 ms při 30 FPS). Kamery nejsou hardwarově synchronizované; posun se po spuštění nastaví restartem kamery B a pomalu ujíždí.
+_Avoid_: offset, zpoždění, sync
+
 ## Relationships
 
 - **Detekce** nebo **Sledování** dá start, **Fit** z něj dá výslednou polohu.

@@ -6,7 +6,7 @@ Krátkodobý pracovní seznam. Dlouhodobý plán je v [PLAN.md](PLAN.md), výsle
 
 ### Detekce a fit bloku v živém obrazu (od 2026-12-14)
 Pojmy v [CONTEXT.md](../CONTEXT.md), rozhodnutí v PLAN.md oddíl 8 (2026-12-14). Lokalizátor `tools/experimental/lokalizator.py`, vyhodnocení na záznamu `tools/experimental/detekce_live.py` (série 130/130, video 1030/1030, 0 falešných poloh; LOG.md 2026-12-14), úkoly v `.scratch/detekce-live/issues/`.
-- [ ] Spustit na živých kamerách na notebooku (až uživatel řekne, že jsme ready)
+- [ ] **Další cíl: živý běh na notebooku** (spec `.scratch/zivy-beh/spec.md`): nová kalibrace p2, nástroj pro živý běh, čtyřdílný test (agent ho připomene před měřením). Nástroj se píše v čisté session.
 - [ ] Nastavení a hlídání posunu kamer v živém zdroji teček (drift ~0,1 ms/min → znovu nastavit při |posun| > 2 ms)
 - [ ] Nesrovnalost (úkol 04): při částečně odebraném bloku (jen horní plocha, chybějící boky nebo část délky) vrací detekce polohu posunutou o 5–20 mm, u chybějící části délky až 75 mm. Navrženo: kontrola určenosti polohy před vrácením výsledku a test na skutečně zakrytém bloku
 - [ ] Nezkoušeno: cesta „ztráta sledování → nová detekce“ (ve videu byl blok vidět stále)
@@ -24,6 +24,8 @@ Snímací skripty po spuštění nastaví posun B−A do 0–2 ms (`--sync-pasmo
 - **Detekce a fit z jediné kamery** (záloha při zakrytí jedné kamery). Uživatel 2026-12-14: řešit až po spolehlivé detekci z obou kamer; agent má připomenout.
 - **Hardwarová synchronizace kamer** (kabel mezi synchronizačními konektory, `inter_cam_sync_mode` master/slave, firmware volbu nabízí). Uživatel 2026-12-14: něco k tomu u D457 viděl, kabel nemá, a neví, jestli to půjde použít na lince. Softwarová synchronizace ověřena (LOG.md 2026-12-14); hardwarová zůstává připomínkou.
 - **Hustá hloubka pro detekci** (hloubka pro každý pixel ze stereo párování, např. StereoSGBM, nebo hloubka přímo z kamery): baseline je jen na tečkách (uživatel 2026-12-14). Rozhodnout později, jestli stojí za implementaci. Uživatel se obává výkonu (výpočet pro ~1 milion pixelů na kameru a snímek).
+- **Provoz na několik hodin: ujíždění posunu kamer** (~0,1 ms/min, celou periodou za ~5 h). Možnosti: `emitter_always_on` (oba vzory bez ohledu na posun; teplotu projektoru D457 nehlásí), nastavení posunu v mezeře mezi pražci, hardwarová synchronizace. Uživatel 2026-12-14: na krátkých testech neřešit, připomenout.
+- **Konečná poloha kamer na lince a virtuální okno pro hledání pražce** (uživatel 2026-12-14: později).
 - **Výkon:** když nebudeme stíhat, zkusit nižší fps; 30 fps je podle uživatele zbytečně moc. Řešit až v případě potřeby.
 
 ## Potom (neřešit teď)
