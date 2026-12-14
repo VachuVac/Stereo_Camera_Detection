@@ -74,7 +74,7 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 - [x] Otáčení bloku na stoličce (série po 10° a video): úhel z fitu proti desce σ 0,07° (LOG.md 2026-12-13)
 - [ ] **Ruční anotace polohy bloku (uživatel 2026-12-13):** `vystupy/anotace/index.html`, naklikat rohy na 13 jasných párech série a 7 snímcích videa, pak `anotace.py porovnej` → systematická chyba fitu proti obrazu (nezávislé na hloubce z teček)
 - [ ] Podélná chyba polohy bloku ±2,7 mm podle strany natočení: ověřit měřítko hloubky (deska v několika vzdálenostech, metrem změřená délka)
-- [ ] Synchronizace projektorů / kamer: druhý vzor je vidět jen při vhodném časovém posunu kamer; hlídat posun při snímání nebo kamery synchronizovat (LOG.md 2026-12-11)
+- [ ] Synchronizace projektorů / kamer: druhý vzor je vidět jen při vhodném časovém posunu kamer; hlídat posun při snímání nebo kamery synchronizovat (LOG.md 2026-12-11). **Teď softwarově (uživatel 2026-12-14):** `tools/sync_kamer.py` – změřit posun A–B, jeho drift, viditelnost druhého vzoru podle posunu a s `emitter_always_on`, a nastavení posunu restartem kamery B. Pro živý obraz jde i o současnost snímků: při pohybu na pásu (0,5 m/s) dělá 16 ms rozdílu 8 mm.
 - [ ] Vyříznutí betonu ve 3D podle desky a podlahy + fit převést do `tools/experimental/` (zatím jednorázový výpočet)
 - [ ] Fit stojícího bloku (`fit_stl.py` počítá s vodorovnou délkou)
 - [ ] **Porovnání uspořádání (uživatel 2026-12-11):** kamery vedle sebe / proti sobě v linii / do kříže, každé s blokem nastojato i naležato = 6 variant. Pro každou p1 (expozice × AB/A/B), v `--note` název varianty. Po každé změně kamer nová kalibrace p2 (otočení bloku ji nevyžaduje). Tečky jen na betonu: `tools/experimental/beton_tecky.py` (nastojato `--thickness 735`). Hotovo: vedle sebe naležato.
@@ -103,6 +103,7 @@ Pojmy v [CONTEXT.md](../CONTEXT.md). Rozhodnutí v PLAN.md oddíl 8 (2026-12-14)
 
 ## Připomínat uživateli (až bude detekce z obou kamer spolehlivá)
 - **Detekce a fit z jediné kamery** (záloha při zakrytí jedné kamery). Uživatel 2026-12-14: řešit až po spolehlivé detekci z obou kamer; agent má připomenout.
+- **Hardwarová synchronizace kamer** (kabel mezi synchronizačními konektory, `inter_cam_sync_mode` master/slave). Uživatel 2026-12-14: něco k tomu u D457 viděl, kabel nemá, a neví, jestli to půjde použít na lince. Nejdřív ověřit softwarové řešení (`sync_kamer.py`); agent má připomenout po jeho vyhodnocení, hlavně když softwarově nepůjde zajistit současnost snímků pro pohyb.
 - **Hustá hloubka pro detekci** (hloubka pro každý pixel ze stereo párování, např. StereoSGBM, nebo hloubka přímo z kamery): baseline je jen na tečkách (uživatel 2026-12-14). Rozhodnout později, jestli stojí za implementaci. Uživatel se obává výkonu (výpočet pro ~1 milion pixelů na kameru a snímek).
 - **Výkon:** když nebudeme stíhat, zkusit nižší fps; 30 fps je podle uživatele zbytečně moc. Řešit až v případě potřeby.
 
