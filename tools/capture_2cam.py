@@ -131,6 +131,8 @@ def nastav_posun(cams, args, pasmo, max_pokusu=20, tisk=print):
     """Restartuje kameru B, dokud |posun| B-A neni v pasmu (min, max) ms. Restart trva ~6 s. Kdyz se to nepovede,
     jen varuje (mereni pokracuje). Vraci zaznam do meta.json."""
     start = time.monotonic()
+    tisk(f"Nastavuji posun kamer B-A do {pasmo[0]:g}-{pasmo[1]:g} ms (restart B, az {max_pokusu} pokusu po ~3-6 s; "
+         f"pri nizsim fps dele)")
     grab(cams, skip=SETTLE_FRAMES)
     pokusy = []
     for k in range(max_pokusu):
@@ -138,6 +140,8 @@ def nastav_posun(cams, args, pasmo, max_pokusu=20, tisk=print):
             restart_b(cams, args)
         m = zmer_posun([c.pipe for c in cams], args.fps, n=30)
         pokusy.append(m)
+        tisk(f"  nastaveni posunu: pokus {k + 1}/{max_pokusu}, B-A {m['posun_ms']:+.2f} ms "
+             f"(cil |posun| {pasmo[0]:g}-{pasmo[1]:g} ms)")
         a, _, b = m["domena_casu"].partition("/")
         if a != b or a != "global_time":
             tisk(f"POZOR: casy kamer {m['domena_casu']}, posun nejde spolehlive merit (metadata kamery? HANDOFF)")

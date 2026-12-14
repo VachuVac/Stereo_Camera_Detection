@@ -19,7 +19,8 @@ blok tu neni), kvalita (bodu, % do 5 mm, RMS), posun kamer, okamziky za sekundu.
 Klavesy: q / Esc = konec (zavreni okna take). Ctrl+C v konzoli take ukonci beh, ulozene okamziky zustanou.
 
 Ukazka (--demo): stejny beh a nahled, ale nic se neuklada (zadna slozka, zadne snimky ani tecky), --nazev neni
-potreba. Neni to mereni: vysledek nejde prehrat ani vyhodnotit.
+potreba. Neni to mereni: vysledek nejde prehrat ani vyhodnotit. Aby ukazka nabehla hned, posun kamer se v ni
+nenastavuje (jako --sync-pasmo vyp, posun se jen zmeri); nastaveni jde zapnout zadanim --sync-pasmo 0,2.
 
 Snimkovani kamer: --fps (vychozi 30; 15 a 6 nebo 5 podle toho, co kamera pri 1280 x 800 Y8 nabidne). Zpracovani
 je pomalejsi nez snimkovani, takze nizsi fps vypocet nezrychli, jen ubere zahozenych snimku. Pozor: nastaveni
@@ -395,6 +396,8 @@ def parse_args():
     if not args.demo and not args.nazev:
         p.error("--nazev je povinny (nebo --demo pro ukazku bez ukladani)")
     args.nazev = args.nazev or "demo"
+    if args.demo and not any(a.startswith("--sync-pasmo") for a in sys.argv[1:]):
+        args.sync_pasmo = "vyp"             # ukazka: hned nabehnout, posun se jen zmeri
     return args
 
 
