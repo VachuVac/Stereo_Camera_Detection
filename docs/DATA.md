@@ -43,6 +43,42 @@ Obrázky a 3D pohledy k prohlížení: `vystupy/<YYYYMMDD_HHMMSS>_<test>/` v ko�
 
 Kalibrace se ukládá do meta.json každého měření, i když je tovární. Data se tak dají zpracovat bez kamery.
 
+## Živý běh lokalizátoru
+
+Každé spuštění živého běhu = jedno měření `captures/<YYYYMMDD_HHMMSS>_live_<název>/`. Zapisuje se jen přes `ZapisBehu` v [tools/okamziky.py](../tools/okamziky.py) a čte jen přes `okamziky.prehrani(slozka)` (zdroj okamžiků z přehrání), tvar je tedy definovaný na jednom místě. Každý okamžik jde na disk hned, takže data zůstanou i při přerušení běhu.
+
+```
+captures/<YYYYMMDD_HHMMSS>_live_<název>/
+  meta.json                 zapsaný jednou na začátku, pak se nemění
+  <serial>_ir1_000.png      levý IR okamžiku 0 (index = pořadí okamžiku, stejný pro A i B)
+  <serial>_ir2_000.png      pravý IR
+  tecky_000.npz             3D tečky okamžiku: A (N×3, v souřadnicích A), B (M×3, v B), float32, mm
+  okamziky.jsonl            jeden řádek JSON na okamžik (viz níže); neúplný poslední řádek = přerušení
+  konec.json                souhrn po řádném ukončení (počty, důvod konce); při přerušení chybí
+  results/                  zpracování (stejně jako u ostatních měření)
+```
+
+`meta.json`: jako u měření se 2 kamerami (`test`, `datetime`, `note`, `pyrealsense2`, `cameras` v pořadí A, B s `role`, `fps`, nastavením IR, intrinsikami a extrinsikami) a navíc:
+- `sync`: výsledek nastavení posunu kamer po spuštění (`nastav_posun`: `pasmo_ms`, `posun_ms`, `v_pasmu`, `posuny_ms`, `domena_casu`),
+- `kalibrace`: kalibrace A–B, kterou dostal lokalizátor: `R_B_do_A`, `t_B_do_A_mm` (x_A = R · x_B + t, mm) a `zdroj` (cesta k výsledku p2),
+- `lokalizator`: `model` (cesta k `mesh_v2026_osy.stl`), parametry `DET` a `SLED`,
+- `zivy_beh`: parametry běhu (pásmo posunu, expozice, gain, výkon laseru, …).
+
+Řádek `okamziky.jsonl`:
+
+```json
+{"index": 0, "cas_ms": {"A": 1797005188609.1, "B": 1797005188610.2}, "posun_ms": 1.1,
+ "tecek": {"A": 7997, "B": 8382}, "cas_lokalizace_s": 3.2, "frame_number": {"A": 2483, "B": 2471},
+ "vysledek": {"nalezen": true, "druh": "detekce", "R": [[...], [...], [...]], "t": [x, y, z],
+              "kvalita": {"bodu": 422, "do5mm_pct": 91.2, "rms_mm": 2.1, "bodu5": 385, "rozpor": 12}}}
+```
+
+- `cas_ms`: časové značky snímků A a B ze SDK (ms), `posun_ms` = posun kamer B − A zabalený na periodu (počítá `ZapisBehu`).
+- `vysledek`: výstup lokalizátoru (`okamziky.vysledek_json`): poloha modelu v souřadnicích A (x_A = R · x_model + t, mm) nebo `nalezen: false` = „blok tu není“ (`R`, `t` = null), `druh` detekce / sledování, `kvalita` beze změny z lokalizátoru.
+- Další údaje okamžiku (např. `cas_lokalizace_s`, `frame_number`, varování posunu) přidává živý běh jako další klíče.
+
+Přehrání a vyhodnocení na serveru: `python tools/experimental/prehrani.py captures/<složka běhu>` (výstup do `vystupy/<YYYYMMDD_HHMMSS>_prehrani_<složka běhu>/`). Stejný zdroj přehraje i video z 2026-12-11 (`captures/20261211_170505_video_otaceni`, tečky z mezipaměti `results/tecky.npz`, okamžik = snímek A + snímek B nejbližším časem, kalibrace ze série `20261211_163245_otaceni_0`).
+
 ## Pravidla
 - Surová data se nemažou ani nepřepisují.
 - Odkaz na složku patří do záznamu v [LOG.md](LOG.md).
