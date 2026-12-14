@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 
 # Detekce a fit bloku v živém obrazu (baseline z IR teček)
 
