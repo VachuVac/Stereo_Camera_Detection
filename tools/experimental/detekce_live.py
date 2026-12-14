@@ -10,6 +10,16 @@ Rezimy:
           podle velikosti poruchy. Porovnava se (a) s referenci serie (prumer 10 fitu AB s deskou) a
           (b) s "dosazitelnou referenci" = fit bez desky ze startu v referenci na stejnem paru. Zaver
           o povodi se dela z (b).
+  serie   Detekce na 13 polohach serie (ticket 02): kazdy par AB samostatne novym lokalizatorem (bez pameti),
+          uspech do 5 mm a 1 st (modulo 180 st) od (b), vedle toho odchylka od (a). Tabulka serie.md/json
+          a obrazky (obrys modelu z lokalizatoru pres IR obraz A a B) pro prvni par kazde polohy a pro kazdou
+          falesnou polohu nebo nenalezeni (--bez-obrazku vypne).
+
+Detekce (Lokalizator.detekce, parametry DET pevne a vypsane ve vystupu): podlaha RANSAC -> vrstvy rovnobezne
+s podlahou -> shluky ve vrstve velikosti horni plochy bloku -> hlavni osa -> 9 startu na kandidata (stoceni
+-10/0/+10 st x napric -25/0/+25 mm) -> fit -> od fitu s nejvic body do 5 mm prvni, ktery ma >= 150 takovych bodu
+a >= 70 % a malo bodu v rozporu s blokem (vedle horni plochy, pred modelem, za modelem) -> jinak "blok tu neni".
+Ze dvou soumernych poloh vraci tu, kde osa +y modelu miri vic doprava v obraze kamery A.
 
 Data se ctou z --data (koren s captures/ a test_object/), jen z mezipameti 3D tecek results/tecky.npz;
 surova data se nemeni. Vystup: <data>/vystupy/detekce_live/<rezim>/.
@@ -17,6 +27,8 @@ surova data se nemeni. Vystup: <data>/vystupy/detekce_live/<rezim>/.
 Spusteni:
   python tools/experimental/detekce_live.py povodi --data F:/beton_snimani
   python tools/experimental/detekce_live.py povodi --data F:/beton_snimani --starty 5 --workers 16   (rychla zkouska)
+  python tools/experimental/detekce_live.py serie --data F:/beton_snimani
+  python tools/experimental/detekce_live.py serie --data F:/beton_snimani --pary 1 --bez-obrazku   (rychla zkouska)
 """
 import argparse
 import json
@@ -59,6 +71,7 @@ class Lokalizator:
 
     def __init__(self, model_path, R_BA, t_BA):
         self.model = O.Model(model_path)
+        self.povrch = O.F.sample_surface(O.F.load_stl(model_path), DET["povrch_bodu"], seed=1)   # volny prostor
         self.Rc, self.tc = np.asarray(R_BA, float), np.asarray(t_BA, float)
         self.posledni = None
 
@@ -75,6 +88,187 @@ class Lokalizator:
         """Fit ze startu (R0, t0): spolecny posledni krok detekce i sledovani. Pamet se nemeni."""
         R, t, q = O.fit_near(self.mrak(a, b), self.model, np.asarray(R0, float), np.asarray(t0, float), None)
         return Vysledek(R, t, "start", q)
+
+    def lokalizuj(self, a, b):
+        """Jeden okamzik ziveho obrazu. Zatim jen detekce (sledovani od posledni polohy: ukol 03)."""
+        v = self.detekce(a, b)
+        self.posledni = (v.R, v.t) if v.nalezen else None
+        return v
+
+    def detekce(self, a, b):
+        """Poloha bez jakekoli predchozi znalosti: podlaha -> vrstvy nad podlahou -> shluk velikosti horni plochy
+        bloku -> hlavni osa -> starty -> fit -> od fitu s nejvic body do 5 mm prvni, ktery projde prahem kvality
+        a kontrolou rozporu (body vedle horni plochy, pred modelem, za modelem). Zadny -> blok tu neni.
+        Pamet se nemeni."""
+        cl = self.mrak(a, b)
+        kand = kandidati(cl.xyz, self.model)
+        fity = []
+        for R0, t0 in starty_detekce(kand, self.model.hi[2] - self.model.center[2]):
+            R, t, q = O.fit_near(cl, self.model, R0, t0, None)
+            fity.append((R, t, dict(q, bodu5=bodu5(q))))
+        fity.sort(key=lambda f: -f[2]["bodu5"])                       # stabilni razeni: deterministicke
+        info = {"kandidatu": len(kand), "fitu": len(fity), "vyrazeno_rozpor": 0}
+        for R, t, q in fity:
+            if q["bodu5"] < DET["prah_bodu5"] or q.get("do5mm_pct", 0) < DET["prah_pct"]:
+                continue
+            q.update(rozpor(cl.xyz, a, b, self.model, self.povrch, R, t, self.Rc, self.tc))
+            if q["rozpor"] <= DET["rozpor_max"]:
+                return Vysledek(*normalizuj_detekce(R, t), "detekce", dict(q, **info))
+            info["vyrazeno_rozpor"] += 1
+        q = dict(fity[0][2], **info) if fity else dict({"bodu": 0, "bodu5": 0}, **info)
+        return Vysledek(None, None, "detekce", q)
+
+
+# ---------- detekce (pevne parametry, stejne pro vsechny snimky) ----------
+
+DET = {
+    "podlaha_prah_mm": 15,        # RANSAC roviny podlahy (nejvetsi rovina), seminko 0, 500 iteraci
+    "nad_podlahou_mm": 40,        # body nizsi = podlaha
+    "vrstva_krok_mm": 10,         # vrstvy rovnobezne s podlahou: stred po 10 mm, tloustka +-10 mm
+    "vrstva_pul_mm": 10,
+    "raster_mm": 10,              # shluky ve vrstve: raster v rovine podlahy, spojeni do 30 mm
+    "spoj_mm": 30,
+    "min_bodu": 30,               # shluk s mene body se nebere
+    "delka_mm": (450, 850),       # rozmer shluku (2.-98. percentil podel / napric hlavni osy)
+    "sirka_mm": (90, 260),
+    "kandidatu": 4,               # nejvic bodu; duplicity (stred do 40 mm, osa do 10 st) vynechany
+    "stoceni_st": (-10, 0, 10),   # starty kolem svisle osy (ukol 01) ...
+    "napric_mm": (-25, 0, 25),    # ... x posuny napric
+    "povrch_bodu": 200000,        # volny prostor: hustota bodu povrchu modelu pro z-buffer
+    "uhel_bunka": 0.004,          # volny prostor: bunka z-bufferu modelu v rad (~4,5 mm na 1,1 m)
+    "prostor_mm": 15,             # tecka o vic blize / dal nez model = zakryva model / videna skrz model
+    "okoli_mm": (10, 60),         # body ve vysce horni plochy (+-15 mm) 10-60 mm vedle jejiho obrysu: blok je
+    "okoli_vyska_mm": 15,         # samostatny shluk, ne kus vetsi plochy (stul)
+    "rozpor_max": 65,             # okoli + pred + za modelem (bodu); vic = fit se vyradi
+    "prah_bodu5": 150,           # blok tu neni: mene bodu do 5 mm od modelu ...
+    "prah_pct": 70,               # ... nebo mene nez 70 % bodu fitu do 5 mm
+}
+
+
+def bodu5(q):
+    """Pocet bodu fitu do 5 mm od modelu: kriterium vyberu (ukol 01: samotny do5mm_pct vybira spatne)."""
+    return int(round(q["bodu"] * q.get("do5mm_pct", 0) / 100))
+
+
+def podlaha(xyz):
+    """Normala nahoru (ke kamere A) a vyska bodu nad podlahou."""
+    n, d, _ = O.D.ransac_plane(xyz, DET["podlaha_prah_mm"], iterations=500, seed=0)
+    if d < 0:                     # kamera A (pocatek) je nad podlahou
+        n, d = -n, -d
+    return n, d, xyz @ n + d
+
+
+def kandidati(xyz, model):
+    """Kandidati horni plochy bloku: [(stred horni plochy v A, osa delky v A, nahoru v A, bodu)]."""
+    up, d, h = podlaha(xyz)
+    e1 = np.array([1.0, 0, 0]) - up * up[0]
+    e1 /= np.linalg.norm(e1)
+    e2 = np.cross(up, e1)
+    uv = np.c_[xyz @ e1, xyz @ e2]
+    hw, r = DET["vrstva_pul_mm"], DET["raster_mm"]
+    k = max(1, int(round(DET["spoj_mm"] / r)))
+    kern = np.ones((2 * k + 1, 2 * k + 1), np.uint8)
+    out = []
+    above = h > DET["nad_podlahou_mm"]
+    if not above.any():
+        return []
+    for h0 in np.arange(DET["nad_podlahou_mm"] + hw, h[above].max() + DET["vrstva_krok_mm"], DET["vrstva_krok_mm"]):
+        sel = np.flatnonzero(np.abs(h - h0) <= hw)
+        if len(sel) < DET["min_bodu"]:
+            continue
+        p = uv[sel]
+        lo = p.min(0)
+        ij = np.floor((p - lo) / r).astype(int)
+        img = np.zeros((ij[:, 1].max() + 1, ij[:, 0].max() + 1), np.uint8)
+        img[ij[:, 1], ij[:, 0]] = 1
+        lab = cv2.connectedComponents(cv2.dilate(img, kern), connectivity=8)[1][ij[:, 1], ij[:, 0]]
+        for c in np.unique(lab):
+            m = lab == c
+            if m.sum() < DET["min_bodu"]:
+                continue
+            q = p[m]
+            mu = q.mean(0)
+            ax = np.linalg.svd(q - mu, full_matrices=False)[2][0]
+            s, w = (q - mu) @ ax, (q - mu) @ np.array([-ax[1], ax[0]])
+            (s0, s1), (w0, w1) = np.percentile(s, [2, 98]), np.percentile(w, [2, 98])
+            if not (DET["delka_mm"][0] <= s1 - s0 <= DET["delka_mm"][1]
+                    and DET["sirka_mm"][0] <= w1 - w0 <= DET["sirka_mm"][1]):
+                continue
+            c2 = mu + ax * (s0 + s1) / 2 + np.array([-ax[1], ax[0]]) * (w0 + w1) / 2
+            top = float(np.median(h[sel[m]]))
+            axis = ax[0] * e1 + ax[1] * e2
+            center = c2[0] * e1 + c2[1] * e2 + up * (top - d)       # h = x.up + d
+            out.append((center, axis, up, int(m.sum())))
+    out.sort(key=lambda c: -c[3])
+    keep = []
+    for c in out:
+        if all(np.linalg.norm(c[0] - o[0]) > 40 or abs(c[1] @ o[1]) < np.cos(np.radians(10)) for o in keep):
+            keep.append(c)
+        if len(keep) == DET["kandidatu"]:
+            break
+    return keep
+
+
+def starty_detekce(kand, half_height):
+    """Pro kazdeho kandidata: model z nahoru, y podel osy (jeden smer, soumerna poloha se normalizuje az po fitu),
+    stred o polovinu vysky pod horni plochou; stoceni x posun napric."""
+    for center, axis, up, _ in kand:
+        for st in DET["stoceni_st"]:
+            y = rot(up, st) @ axis
+            y -= up * (y @ up)
+            y /= np.linalg.norm(y)
+            x = np.cross(y, up)
+            R0 = np.c_[x, y, up]
+            for s in DET["napric_mm"]:
+                yield R0, center - up * half_height + x * s
+
+
+def volny_prostor(a, b, povrch, R, t, Rc, tc):
+    """Kontrola volneho prostoru: model v poloze (R, t) promitnuty do kazde kamery (z-buffer z bodu povrchu
+    natocenych ke kamere, bunka DET["uhel_bunka"] rad), kazda tecka kamery, ktera padne na model, se porovna
+    s hloubkou modelu. pred = tecka o vic nez DET["prostor_mm"] blize (zakryva model), za = dal (kamera vidi skrz
+    model, tj. tam blok neni). Vraci (na_modelu, pred, za)."""
+    cell, tol = DET["uhel_bunka"], DET["prostor_mm"]
+    out = np.zeros(3, int)
+    for xyz, Rk, tk in ((a, R, t), (b, Rc.T @ R, Rc.T @ (t - tc))):
+        p = povrch[0] @ Rk.T + tk
+        p = p[(povrch[1] @ Rk.T * p).sum(1) < 0]                     # plochy natocene ke kamere
+        x = np.asarray(xyz, float)
+        x = x[x[:, 2] > 0]
+        ip = np.floor(p[:, :2] / p[:, 2:] / cell).astype(np.int64)
+        ix = np.floor(x[:, :2] / x[:, 2:] / cell).astype(np.int64)
+        lo, hi = ip.min(0), ip.max(0) + 1
+        size = hi - lo
+        zb = np.full(size[0] * size[1], np.inf)
+        np.minimum.at(zb, (ip[:, 0] - lo[0]) * size[1] + ip[:, 1] - lo[1], np.linalg.norm(p, axis=1))
+        ins = ((ix >= lo) & (ix < hi)).all(1)
+        zm = zb[(ix[ins, 0] - lo[0]) * size[1] + ix[ins, 1] - lo[1]]
+        hit = np.isfinite(zm)
+        dz = np.linalg.norm(x[ins][hit], axis=1) - zm[hit]
+        out += [hit.sum(), (dz < -tol).sum(), (dz > tol).sum()]
+    return tuple(int(v) for v in out)
+
+
+def rozpor(xyz, a, b, model, povrch, R, t, Rc, tc):
+    """Body, ktere odporuji bloku v poloze (R, t): vedle horni plochy, pred modelem, za modelem."""
+    q = {"okoli": okoli(xyz, model, R, t)}
+    q["na_modelu"], q["pred_modelem"], q["za_modelem"] = volny_prostor(a, b, povrch, R, t, Rc, tc)
+    q["rozpor"] = q["okoli"] + q["pred_modelem"] + q["za_modelem"]
+    return q
+
+
+def okoli(xyz, model, R, t):
+    """Pocet bodu ve vysce horni plochy modelu tesne vedle jejiho obrysu (v osach modelu, obrys = bbox)."""
+    q = (xyz - t) @ R
+    vrstva = np.abs(q[:, 2] - model.hi[2]) < DET["okoli_vyska_mm"]
+    ven = np.max(np.c_[model.lo[:2] - q[:, :2], q[:, :2] - model.hi[:2]], axis=1)
+    return int((vrstva & (ven > DET["okoli_mm"][0]) & (ven < DET["okoli_mm"][1])).sum())
+
+
+def normalizuj_detekce(R, t):
+    """Ze dvou soumernych poloh ta, kde osa +y modelu miri vic doprava v obraze kamery A."""
+    tip = t + R[:, 1] * 100
+    return (R, t) if tip[0] / tip[2] > t[0] / t[2] else (R @ SYM, t)
 
 
 def ztrata(kvalita):
@@ -365,17 +559,178 @@ def graf(rows, path):
     fig.savefig(path, dpi=110)
 
 
+# ---------- serie: detekce na 13 polohach ----------
+
+def serie_job(job):
+    """Detekce jednoho paru novym lokalizatorem (bez pameti). Vraci i fit bez desky ze startu v referenci (b)."""
+    data, model_path, calib_path, k, i = job
+    cv2.setNumThreads(1)
+    data = Path(data)
+    _, poses = serie(data)
+    name, R_ref, t_ref = poses[k]
+    a, b = tecky(data, name, [i])[i]
+    lok = Lokalizator.ze_souboru(model_path, calib_path)          # novy lokalizator pro kazdy vstup
+    t1 = time.perf_counter()
+    v = lok.lokalizuj(a, b)
+    dt = time.perf_counter() - t1
+    ref_b = Lokalizator.ze_souboru(model_path, calib_path).fit_od(a, b, R_ref, t_ref)
+    row = {"poloha": name, "uhel": name.split("_otaceni_")[1], "par": i, "nalezen": v.nalezen, "druh": v.druh,
+           "kvalita": v.kvalita, "cas_s": round(dt, 2)}
+    if v.nalezen:
+        gb, ga = odchylka((v.R, v.t), (ref_b.R, ref_b.t)), odchylka((v.R, v.t), (R_ref, t_ref))
+        row.update(R=v.R.round(6).tolist(), t=v.t.round(3).tolist(), od_b=[round(x, 2) for x in gb],
+                   od_a=[round(x, 2) for x in ga], ok_b=uspech(gb), ok_a=uspech(ga))
+    return row
+
+
+def obrazek(job):
+    """Obrys modelu z lokalizatoru pres IR obraz obou kamer (jasny par bez emitoru, index 0), tecky paru."""
+    import otaceni_grafika as GR
+    if "model" not in GR.G:
+        GR.init(job["model"], job["calib"], job["geo"])
+        GR.G["board_A"] = GR.G["board_B"] = None
+    parts = []
+    for role in "AB":
+        img = cv2.imread(str(job["img"][role]), cv2.IMREAD_GRAYSCALE)
+        if job["R"] is not None:
+            parts.append(GR.panel(img, role, np.array(job["R"]), np.array(job["t"]), job["xyz"][role],
+                                  job["origin"][role], 1.6))
+        else:
+            x0, y0 = job["origin"][role]
+            cut = np.clip(img[y0:y0 + GR.CROP[1], x0:x0 + GR.CROP[0]].astype(np.float32) * 1.6, 0, 255)
+            cut = cv2.resize(cut.astype(np.uint8), None, fx=GR.SCALE, fy=GR.SCALE)
+            parts.append(cv2.cvtColor(cut, cv2.COLOR_GRAY2BGR))
+    view = np.hstack([parts[0], np.zeros((parts[0].shape[0], 4, 3), np.uint8), parts[1]])
+    bar = np.full((84, view.shape[1], 3), 30, np.uint8)
+    for j, line in enumerate(job["text"]):
+        cv2.putText(bar, line, (14, 32 + 34 * j), cv2.FONT_HERSHEY_SIMPLEX, 0.75, (255, 255, 255), 1, cv2.LINE_AA)
+    cv2.imwrite(str(job["out"]), np.vstack([bar, view]))
+    return job["out"]
+
+
+def serie_rezim(args):
+    data = args.data
+    calib_path, poses = serie(data)
+    model_path = data / MODEL
+    out = data / "vystupy" / "detekce_live" / "serie"
+    (out / "obrazky").mkdir(parents=True, exist_ok=True)
+    pary = [int(x) for x in args.pary.split(",")] if args.pary else list(PARY)
+    print("Parametry detekce (pevne):", json.dumps(DET), flush=True)
+    jobs = [(str(data), str(model_path), str(calib_path), k, i) for k in range(len(poses)) for i in pary]
+    t0 = time.time()
+    with ProcessPoolExecutor(min(args.workers, len(jobs))) as pool:
+        rows = list(pool.map(serie_job, jobs))
+    print(f"{len(rows)} detekci za {time.time() - t0:.0f} s", flush=True)
+
+    found = [r for r in rows if r["nalezen"]]
+    ok_b = [r for r in found if r["ok_b"]]
+    falesne = [r for r in found if not r["ok_b"]]
+    nenalez = [r for r in rows if not r["nalezen"]]
+    cas = np.array([r["cas_s"] for r in rows])
+    lines = [f"# Detekce na 13 polohach serie ({time.strftime('%Y-%m-%d %H:%M')})", "",
+             f"Data: serie `{SERIE0}` ... (13 poloh), pary AB {pary}, 3D tecky z `results/tecky.npz`, model "
+             f"`{MODEL.as_posix()}`. Kazdy par samostatne novym lokalizatorem (jen detekce, bez pameti), lokalizator "
+             "dostava jen 3D tecky A a B; kalibrace A-B a model pri vytvoreni.",
+             f"Uspech: do {TOL_MM:g} mm a {TOL_ST:g} st (modulo 180 st) od (b) = fit bez desky ze startu v referenci "
+             "serie na stejnem paru; (a) = reference serie (prumer 10 fitu AB s deskou) jen pro informaci.", "",
+             "Parametry detekce (pevne pro vsechny snimky):", "", "```", *(f"{k}: {v}" for k, v in DET.items()),
+             "```", "",
+             "## Souhrn", "",
+             f"- Uspech (b): {len(ok_b)} z {len(rows)} ({100 * len(ok_b) / len(rows):.1f} %); proti (a): "
+             f"{sum(r['ok_a'] for r in found)} z {len(rows)}.",
+             f"- Falesne polohy (nalezeno, ale mimo {TOL_MM:g} mm / {TOL_ST:g} st od (b)): {len(falesne)}.",
+             f"- Blok tu neni (nenalezeno): {len(nenalez)}.",
+             f"- Cas detekce (1 jadro na proces): median {np.median(cas):.1f} s, max {cas.max():.1f} s.", ""]
+    lines += ["## Falesne polohy", ""]
+    lines += [f"- {r['uhel']} par {r['par']}: od (b) {r['od_b'][0]} mm / {r['od_b'][1]} st, kvalita {r['kvalita']}"
+              for r in falesne] or ["- zadne"]
+    lines += ["", "## Nenalezeno", ""]
+    lines += [f"- {r['uhel']} par {r['par']}: kvalita {r['kvalita']}" for r in nenalez] or ["- zadne"]
+    lines += ["", "## Po polohach (max pres pary)", "",
+              "| poloha | uspech (b) | max od (b) mm / st | max od (a) mm / st | bodu5 min | do5mm % min | RMS max | "
+              "cas max s |", "|---|---|---|---|---|---|---|---|"]
+    for name, _, _ in poses:
+        rr = [r for r in rows if r["poloha"] == name]
+        ff = [r for r in rr if r["nalezen"]]
+
+        def mx(key, j):
+            return max(r[key][j] for r in ff) if ff else float("nan")
+        lines.append(f"| {name.split('_otaceni_')[1]} | {sum(r.get('ok_b', False) for r in rr)}/{len(rr)} | "
+                     f"{mx('od_b', 0):.2f} / {mx('od_b', 1):.2f} | {mx('od_a', 0):.2f} / {mx('od_a', 1):.2f} | "
+                     f"{min((r['kvalita']['bodu5'] for r in ff), default=0)} | "
+                     f"{min((r['kvalita'].get('do5mm_pct', 0) for r in ff), default=0)} | "
+                     f"{max((r['kvalita'].get('rms_mm') or 0 for r in ff), default=0)} | "
+                     f"{max(r['cas_s'] for r in rr):.1f} |")
+    lines += ["", "## Vsechny detekce", "",
+              "| poloha | par | od (b) mm | od (b) st | od (a) mm | od (a) st | bodu | do5mm % | RMS mm | bodu5 | okoli | "
+              "pred / za modelem | rozpor | kandidatu | vyrazeno | cas s |", "|---" * 16 + "|"]
+    for r in rows:
+        q = r["kvalita"]
+        if r["nalezen"]:
+            g = f"{r['od_b'][0]:.2f} | {r['od_b'][1]:.2f} | {r['od_a'][0]:.2f} | {r['od_a'][1]:.2f}"
+        else:
+            g = "nenalezen | | |"
+        lines.append(f"| {r['uhel']} | {r['par']} | {g} | {q.get('bodu')} | {q.get('do5mm_pct')} | {q.get('rms_mm')} | "
+                     f"{q.get('bodu5')} | {q.get('okoli')} | {q.get('pred_modelem')} / {q.get('za_modelem')} | "
+                     f"{q.get('rozpor')} | {q.get('kandidatu')} | {q.get('vyrazeno_rozpor')} | {r['cas_s']} |")
+    text = "\n".join(lines) + "\n"
+    (out / "serie.md").write_text(text, encoding="utf-8")
+    (out / "serie.json").write_text(json.dumps({
+        "parametry": {"data": str(data), "kalibrace": str(calib_path), "model": str(model_path), "pary": pary,
+                      "detekce": DET, "tolerance_mm_st": [TOL_MM, TOL_ST]},
+        "detekce": rows}, indent=1), encoding="utf-8")
+    print(text)
+    if not args.bez_obrazku:
+        kresli_serii(data, model_path, calib_path, poses, rows, pary[0], out / "obrazky", args.workers)
+    print(f"vystup: {out}")
+
+
+def kresli_serii(data, model_path, calib_path, poses, rows, par, out, workers):
+    """Obrazky pro prvni par kazde polohy a pro kazdou falesnou polohu / nenalezeni."""
+    from calib2cam import camera_geometry
+    from capture_meta import load_meta
+    import otaceni_grafika as GR
+    calib = json.loads(Path(calib_path).read_text(encoding="utf-8"))["kalibrace"]
+    meta = load_meta(data / "captures" / poses[0][0])
+    serials = dict(zip("AB", meta["cameras"]))
+    geo = {r: camera_geometry(meta["cameras"][s]) for r, s in serials.items()}
+    org = GR.origins([{"R": R, "t": t} for _, R, t in poses], calib, geo, np.zeros(3))
+    jobs = []
+    for r in (r for r in rows if r["par"] == par or not r.get("ok_b", False)):
+        folder = data / "captures" / r["poloha"]
+        a, b = tecky(data, r["poloha"], [r["par"]])[r["par"]]
+        q = r["kvalita"]
+        if r["nalezen"]:
+            stav = "OK" if r["ok_b"] else "FALESNA POLOHA"
+            t1 = (f"{r['uhel']} st, par {r['par']}: {stav}, od (b) {r['od_b'][0]:.2f} mm / {r['od_b'][1]:.2f} st, "
+                  f"od serie (a) {r['od_a'][0]:.2f} mm / {r['od_a'][1]:.2f} st")
+        else:
+            t1 = f"{r['uhel']} st, par {r['par']}: BLOK TU NENI (nenalezeno)"
+        t2 = (f"detekce {r['cas_s']:.1f} s, bodu {q.get('bodu')}, do 5 mm {q.get('do5mm_pct')} % ({q.get('bodu5')}), "
+              f"RMS {q.get('rms_mm')} mm, rozpor {q.get('rozpor')} "
+              f"(okoli {q.get('okoli')}, pred {q.get('pred_modelem')}, za {q.get('za_modelem')})")
+        jobs.append({"model": str(model_path), "calib": calib, "geo": geo, "origin": org,
+                     "img": {w: folder / f"{s}_ir1_000.png" for w, s in serials.items()},
+                     "xyz": {"A": a, "B": b}, "R": r.get("R"), "t": r.get("t"), "text": [t1, t2],
+                     "out": out / f"{r['uhel']}_par{r['par']:02d}.png"})
+    with ProcessPoolExecutor(min(workers, len(jobs))) as pool:
+        for path in pool.map(obrazek, jobs):
+            print(f"obrazek {path}", flush=True)
+
+
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("rezim", choices=("povodi",))
+    p.add_argument("rezim", choices=("povodi", "serie"))
     p.add_argument("--data", type=Path, default=O.F.ROOT if (O.F.ROOT / "captures").exists() else Path("F:/beton_snimani"),
                    help="koren s captures/, test_object/ a vystupy/, vychozi: %(default)s")
     p.add_argument("--starty", type=int, default=100, help="startu na polohu a uroven poruchy, vychozi: %(default)s")
     p.add_argument("--seed", type=int, default=0, help="seminko nahodnych startu, vychozi: %(default)s")
+    p.add_argument("--pary", default="", help="serie: pary AB oddelene carkou, vychozi vsech 10")
+    p.add_argument("--bez-obrazku", action="store_true", help="serie: jen cisla, bez obrazku")
     p.add_argument("--workers", type=int, default=60, help="vychozi: %(default)s")
     return p.parse_args()
 
 
 if __name__ == "__main__":
     a = parse_args()
-    {"povodi": povodi}[a.rezim](a)
+    {"povodi": povodi, "serie": serie_rezim}[a.rezim](a)

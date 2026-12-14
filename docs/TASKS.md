@@ -91,7 +91,8 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 Pojmy v [CONTEXT.md](../CONTEXT.md). Rozhodnutí v PLAN.md oddíl 8 (2026-12-14). Nástroj `tools/experimental/detekce_live.py`, úkoly v `.scratch/detekce-live/issues/`.
 - [x] Povodí konvergence fitu (úkol 01, LOG.md 2026-12-14): jeden start ≥ 95 % do 30 mm a 5° (podél délky 50 mm); více startů vybírat podle počtu bodů do 5 mm
 - [x] Nesrovnalost pro uživatele: fit bez desky z jednoho páru je od reference série při −60° až 1,40° i z ideálního startu; tolerance 1° proti referenci série je tam nedosažitelná. Rozhodnout, zda reference = průměr párů, nebo tolerance větší → **Rozhodnuto (uživatel 2026-12-14, PLAN oddíl 8):** na sérii se úspěch počítá proti fitu bez desky ze startu v referenci, rozdíl od reference série se vypisuje vedle.
-- [ ] Baseline: detekce ve 3D z teček obou kamer (podlaha → shluk → hlavní osa → starty → fit), sledování, „blok tu není“; simulace živého obrazu přehráním videa z 2026-12-11, deska ChArUco zakázaná
+- [x] Detekce na 13 polohách série (úkol 02, LOG.md 2026-12-14): 130 z 130 párů do 5 mm / 1° od fitu bez desky, žádná falešná poloha, 2–7 s na detekci (1 jádro). Pevné parametry `DET` v nástroji; falešné polohy na kulatém stole vyřadila až kontrola rozporu (body vedle horní plochy, před a za modelem)
+- [ ] Baseline: sledování a přehrání videa z 2026-12-11 (úkol 03), „blok tu není“ (úkol 04); deska ChArUco zakázaná
 - [ ] Vyhodnocení proti dosavadnímu fitu: do 5 mm a 1° (modulo 180°), cíl ≥ 99 % snímků, žádná falešná poloha; čas na snímek jen informativně
 - [ ] Ověřit „blok tu není“ na snímcích z 2026-12-11 bez bloku (pokud jsou)
 - [ ] Spustit na živých kamerách na notebooku (až uživatel řekne, že jsme ready)
