@@ -87,6 +87,16 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 - [x] 3D model skutečného odlitku (uživatel, 2026-12-11) → `mesh_v2026.stl`, porovnán se STL z návrhu (SHRNUTI.md)
 - [ ] Výstup fitu: střed díry pro šroub v souřadnicích sestavy; mapa odchylek tvaru odlitku od skenu.
 
+### Detekce a fit bloku v živém obrazu (od 2026-12-14)
+Pojmy v [GLOSSARY.md](../GLOSSARY.md). Rozhodnutí v PLAN.md oddíl 8 (2026-12-14).
+- [ ] Baseline: detekce ve 3D z teček obou kamer (podlaha → shluk → hlavní osa → starty → fit), sledování, „blok tu není“; simulace živého obrazu přehráním videa z 2026-12-11, deska ChArUco zakázaná
+- [ ] Vyhodnocení proti dosavadnímu fitu: do 5 mm a 1° (modulo 180°), cíl ≥ 99 % snímků, žádná falešná poloha; čas na snímek jen informativně
+- [ ] Ověřit „blok tu není“ na snímcích z 2026-12-11 bez bloku (pokud jsou)
+- [ ] Spustit na živých kamerách na notebooku (až uživatel řekne, že jsme ready)
+
+## Připomínat uživateli (až bude detekce z obou kamer spolehlivá)
+- **Detekce a fit z jediné kamery** (záloha při zakrytí jedné kamery). Uživatel 2026-12-14: řešit až po spolehlivé detekci z obou kamer; agent má připomenout.
+
 ## Potom (neřešit teď)
 - Externí pár ze dvou D457 + ChArUco kalibrace (fáze 2)
 - Simulace a fit STL (fáze 3a), může běžet souběžně
