@@ -148,6 +148,24 @@ def popis_volby(sensor, name):
     return rec
 
 
+def teploty(dev):
+    """Vsechny teplotni a bezpecnostni volby na vsech senzorech kamery: hodnota, nebo proc nejde cist."""
+    vysledek = {}
+    for sensor in dev.query_sensors():
+        jmeno = sensor.get_info(rs.camera_info.name)
+        for n in rs.option.__members__:
+            if not any(k in n for k in ("temperature", "thermal", "safety")):
+                continue
+            option = getattr(rs.option, n)
+            if not sensor.supports(option):
+                continue
+            try:
+                vysledek[f"{jmeno}/{n}"] = sensor.get_option(option)
+            except RuntimeError as e:
+                vysledek[f"{jmeno}/{n}"] = f"CHYBA: {e}"
+    return vysledek
+
+
 def rezim_info(cams, session, args):
     zapni_global_time(cams)
     grab(cams, skip=SETTLE_FRAMES)
@@ -157,7 +175,7 @@ def rezim_info(cams, session, args):
         info[role] = {"kamera": camera_info(cam.dev), "pyrealsense2": rs.__version__,
                       "volby": {n: popis_volby(cam.sensor, n) for n in SYNC_OPTIONS},
                       "domena_casu": enum_name(left.get_frame_timestamp_domain()),
-                      "metadata": sorted(frame_metadata(left))}
+                      "metadata": sorted(frame_metadata(left)), "teploty": teploty(cam.dev)}
         print(f"\nKamera {role} {info[role]['kamera']['serial']} FW {info[role]['kamera']['firmware']}, "
               f"cas: {info[role]['domena_casu']}")
         for n, v in info[role]["volby"].items():
@@ -167,6 +185,10 @@ def rezim_info(cams, session, args):
             else:
                 print(f"  {n:24s} NEPODPORUJE")
         print(f"  metadata: {', '.join(info[role]['metadata']) or 'zadna'}")
+        for n, v in info[role]["teploty"].items():
+            print(f"  {n:40s} {v}")
+        if not info[role]["teploty"]:
+            print("  teploty: kamera zadnou teplotni volbu nenabizi")
     session.meta["sync_info"] = info
     session.write()
     vypis("\nPosun", zmer_posun(cams, args.fps))
