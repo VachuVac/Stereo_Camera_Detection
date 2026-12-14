@@ -9,6 +9,7 @@
 - [x] Přehrání v pořadí snímků, lokalizátor má v paměti jen poslední polohu
 - [x] Podíl snímků do 5 mm a 1° od reference (modulo 180°); cíl ≥ 99 %
 - [x] Počet a seznam falešných poloh (cíl 0), počet a místa nových detekcí
+- [x] Podle rozhodnutí uživatele (2026-12-14, PLAN oddíl 8) úspěch a falešné polohy proti fitu bez desky ze startu v dosavadní poloze videa: 1030 / 1030, 0 falešných poloh; rozdíl od dosavadního fitu vedle, snímky 176, 180, 288 = výkyv reference
 - [x] Čas na snímek zvlášť pro detekci a pro sledování (jen informativně)
 - [x] Obrázky začátku, středu, konce a nejhorších snímků, prohlédnuté
 - [x] Zápis do `docs/LOG.md` s odkazem na data, aktualizace `docs/TASKS.md`
@@ -22,3 +23,5 @@
 - **Nesrovnalost:** 3 „falešné polohy“ (snímky 176: 1,25°, 180: 1,21°, 288: 1,04°) jsou od (b) ≤ 0,06°; (b) je od reference o totéž → špičky reference (fit s deskou), ne chyba sledování. Proti (b) falešné polohy 0. Rozhodnutí pro uživatele: počítat video proti (b) jako sérii?
 - Samostatná detekce na každém 10. snímku (103, bez paměti): 103/103 OK, 0 falešných, rozpor max 32 → detekce funguje i s rukama na bloku. Cesta „ztráta → detekce“ se ve videu nespustila (blok vidět stále).
 - Obrázky 0, 515, 1029, 176, 180, 288, 272, 161 prohlédnuty: obrys sedí v obou kamerách.
+
+**2026-12-14 (po code review, rozhodnutí uživatele):** Video se počítá proti (b) = fit bez desky ze startu v dosavadní poloze videa, stejně jako série (PLAN oddíl 8). Nástroj upraven (`video.md`: úspěch a falešné polohy proti (b), odchylka od dosavadního fitu vedle, oddíl „Výkyvy reference“; graf obě odchylky). Přepočet `vystupy/20261214_120138_detekce_live_video/`: **1030 / 1030 proti (b), 0 falešných poloh**, proti dosavadnímu fitu 1027 / 1030; výkyvy reference (b od dosavadního fitu > 1°) přesně snímky 176, 180, 288. Polohy, kvalita a druh výsledku po snímcích shodné s předchozím během. Odchylka od (b) se teď počítá z nezaokrouhlené polohy (dřív ze zaokrouhlené na 6 míst → umělých až 0,07°), proto se `od_b` liší o ≤ 0,07° na 539 snímcích. Medián od (b) 0,00 mm / 0,00°, po snímku 0 max 0,47 mm / 0,22° (pozor: v LOG úkolu 03 uvedené „od (b) po snímku 0 ≤ 0,06° a 0,00 mm“ platilo jen pro snímky 176, 180, 288, ne pro celé video; i starý výstup má max 0,47 mm / 0,23°). Samostatná detekce 103 / 103 proti (b). Obrázky z výsledku (režim `obrazky`) `vystupy/20261214_121221_detekce_live_obrazky/` včetně 176, 180, 288, prohlédnuté.

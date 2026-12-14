@@ -17,6 +17,20 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-14 – Detekce v živém obraze – refaktor po code review, přepočet, video proti fitu bez desky
+- Změny kódu (bez změny detekce a sledování): lokalizátor (`Lokalizator`, `DET`, `SLED`, detekce, kontrola rozporu) přesunut do samostatného modulu `tools/experimental/lokalizator.py`; hranice má jen `lokalizuj(a, b)` (+ `zapomen()` = nový lokalizátor), fit ze startu `fit_ze_startu` je funkce modulu mimo hranici (slouží jen k (b)). Načtení kalibrace A–B a geometrie kamer sjednoceno v `tools/common.py` (`kalibrace_ab`, `geometrie_kamer`, používá i `otaceni_grafika.py`). Kreslení obrázků jedním pomocníkem, varianty odebrání jako slovník. Výstupy nově do `vystupy/<YYYYMMDD_HHMMSS>_detekce_live_<režim>/` (`docs/DATA.md`); starší `vystupy/detekce_live/<režim>/` zůstávají beze změny (odkazy níže platí). Nový režim `obrazky` (obrázky z uloženého json výsledku). Vědomé odchylky detekce od spec zdokumentované v docstringu modulu a v ticketu 02.
+- **Rozhodnutí uživatele (PLAN oddíl 8):** video se počítá proti (b) = fit bez desky ze startu v dosavadní poloze videa, jako série; rozdíl od dosavadního fitu se vypisuje vedle.
+- Přepočet (stejné příkazy jako dřív, data beze změny) a porovnání s předchozími výstupy řádek po řádku:
+  - série `vystupy/20261214_120103_detekce_live_serie/`: **130 / 130, 0 falešných**; polohy, kvalita a odchylky shodné (0 rozdílů).
+  - video `vystupy/20261214_120138_detekce_live_video/`: **1030 / 1030 proti (b), 0 falešných poloh, nenalezeno 0**; proti dosavadnímu fitu 1027 / 1030. Výkyvy reference ((b) od dosavadního fitu mimo 1°): snímky **176, 180, 288** (1,25 / 1,21 / 1,04°), lokalizátor je na nich od (b) 0,00°. Polohy, druh a kvalita po snímcích shodné s `vystupy/detekce_live/video/`. Jediný rozdíl: `od_b` se teď počítá z nezaokrouhlené polohy (dřív ze zaokrouhlené na 6 míst), liší se o ≤ 0,07° na 539 snímcích. Samostatná detekce 103 / 103 proti (b). Přehrání 238 s, sledování medián 0,23 s.
+  - **Nesrovnalost v předchozím záznamu (úkol 03):** „od (b) po snímku 0 ≤ 0,06° a 0,00 mm“ platí jen pro snímky 176, 180, 288; na celém videu je po snímku 0 max 0,47 mm / 0,22° (starý výstup 0,23°). Závěr se nemění.
+  - bez bloku `vystupy/20261214_120615_detekce_live_bez_bloku/`: **0 falešných poloh z 364** při úplném odebrání; všech 2 912 detekcí shodných (0 rozdílů), 229 obrázků.
+  - povodí krátce (`--starty 5`) `vystupy/20261214_121118_detekce_live_povodi/`: strop a prvních 520 fitů (poloha 0, stejná náhodná posloupnost) shodné s `vystupy/detekce_live/povodi/`.
+- Režim `obrazky` na novém výsledku videa: `vystupy/20261214_121221_detekce_live_obrazky/` (začátek, střed, konec, nejhorší, výkyvy reference 176, 180, 288); obrázky shodné po bajtech s obrázky z běhu videa, prohlédnuté (obrys sedí). Dřívější zkušební běh bez výkyvů reference: `vystupy/20261214_121159_detekce_live_obrazky/`.
+- Hodnocení: refaktor čísla nezměnil; video podle nového kritéria splněno (≥ 99 %, 0 falešných poloh).
+
+---
+
 ## 2026-12-14 – Detekce v živém obraze – sledování a přehrání videa (úkol 03)
 - Data: video otáčení z 2026-12-11 `captures/20261211_170505_video_otaceni` (1030 snímků, snímek A + snímek B nejbližším časem, 3D tečky z `results/tecky.npz`; párování ověřeno proti referenci), reference = dosavadní fit videa `captures/20261211_170505_video_otaceni/results/otaceni_video.json` (s deskou), kalibrace A–B z `captures/20261211_163245_otaceni_0/results/otaceni.json`, model `test_object/mesh_v2026_osy.stl`.
 - Výstup: `vystupy/detekce_live/video/` (`video.md` souhrn a parametry, `video.json` všechny snímky, `video.png` odchylka a čas po snímcích, `obrazky/snimek_<k>.png`). Příkaz: `python tools/experimental/detekce_live.py video --data F:/beton_snimani` (přehrání 242 s v jednom procesu; (b) a samostatné detekce předem v 60 procesech). Dva běhy (diagnostický a finální) daly stejné polohy.
