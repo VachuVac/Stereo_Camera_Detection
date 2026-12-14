@@ -10,6 +10,9 @@ Postup:
   5. kontrola: RANSAC rovina na nejvetsi rovne plose ve scene, RMS odchylek bodu od roviny.
      Pro skutecnou kontrolu presnosti musi byt nejvetsi plochou znama rovna deska.
 
+Kroky 1-4 dela tecky_z_paru() nad obrazy v pameti: jediny vypocet 3D tecek pro ulozene snimky
+(tento skript, experimental/fit_stl.py, mezipamet results/tecky.npz) i pro zive kamery.
+
 Zpracovava ulozena data ze serveru, kamera neni potreba.
 Vystup do <slozka>/results/: dots3d_<index>.ply (body), dots3d_<index>.json (cisla), dots3d_<index>.png (nahled).
 
@@ -21,6 +24,7 @@ import argparse
 import json
 import sys
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import cv2
@@ -168,6 +172,44 @@ def triangulate(left, right, fx, cx, cy, baseline_mm):
     return np.column_stack([x, y, z]), d
 
 
+@dataclass
+class TeckyParu:
+    """3D tecky jednoho IR paru: sparovane tecky v levem IR a jejich 3D body (mm, souradnice leveho IR)."""
+    px: np.ndarray          # N x 2, stredy tecek v levem IR (x y)
+    xyz: np.ndarray         # N x 3, mm
+    vyska: np.ndarray       # N, jas tecky v levem IR nad okolim
+    ncc: np.ndarray         # N, podobnost okoli L a P
+    dy: np.ndarray          # N, rozdil y stredu L - P v px (kontrola rektifikace)
+    pocet_l: int            # detekovanych tecek v levem IR
+    pocet_p: int            # detekovanych tecek v pravem IR
+    cas_ms: dict            # detekce, parovani, zpresneni
+
+
+def tecky_z_paru(levy, pravy, geo, refine=0, center="gauss", zmin_mm=300, zmax_mm=4000, min_height=8,
+                 row_tol=1.0, min_ncc=0.6):
+    """3D tecky vzoru z IR paru jedne kamery v pameti (uint8 obrazy L a P), geo = (K leveho IR, zakladna mm).
+    Jediny vypocet tecek pro ulozene i zive snimky. Vychozi parametry = mezipamet results/tecky.npz
+    (otaceni_fit.py, lokalizator): bez zpresneni disparity, Z 300-4000 mm."""
+    K, base = geo
+    fx, cx, cy = K[0, 0], K[0, 2], K[1, 2]
+    t0 = time.perf_counter()
+    left, h_l = detect_dots(levy, min_height, center)
+    right, _ = detect_dots(pravy, min_height, center)
+    t1 = time.perf_counter()
+    il, ir, ncc = match(left, right, patches(levy, left), patches(pravy, right), fx * base / zmax_mm,
+                        fx * base / zmin_mm, row_tol, min_ncc)
+    t2 = time.perf_counter()
+    matched_r = right[ir].copy()
+    if refine:
+        matched_r[:, 0] += refine_disparity(levy, pravy, left[il], matched_r, refine)
+    t3 = time.perf_counter()
+    xyz, _ = triangulate(left[il], matched_r, fx, cx, cy, base)
+    return TeckyParu(px=left[il], xyz=xyz, vyska=h_l[il], ncc=ncc, dy=left[il, 1] - right[ir, 1],
+                     pocet_l=len(left), pocet_p=len(right),
+                     cas_ms={"detekce": 1000 * (t1 - t0), "parovani": 1000 * (t2 - t1),
+                             "zpresneni": 1000 * (t3 - t2)})
+
+
 def ransac_plane(xyz, threshold_mm, iterations=500, seed=0):
     """Rovina s nejvice body do threshold_mm; vrati normalu, d a masku inlieru (n . p + d = 0)."""
     rng = np.random.default_rng(seed)
@@ -204,30 +246,20 @@ def main():
     args = parse_args()
     meta = load_meta(args.folder)
     serial, cam = camera(meta, args.serial)
-    k = cam["intrinsics"]["ir1"]
     if any(cam["intrinsics"]["ir1"][key] != cam["intrinsics"]["ir2"][key] for key in ("fx", "ppx", "ppy")):
         print("Pozor: intrinsiky L a P se lisi, snimky asi nejsou rektifikovane.", file=sys.stderr)
+    k = cam["intrinsics"]["ir1"]
     baseline_mm = abs(cam["extrinsics_ir1_to_ir2"]["translation_m"][0]) * 1000
     fx, cx, cy = k["fx"], k["ppx"], k["ppy"]
+    K = np.array([[fx, 0, cx], [0, fx, cy], [0, 0, 1]])
     frame = meta["frames"][args.index]
 
     img_l = cv2.imread(str(args.folder / f"{serial}_ir1_{args.index:03d}.png"), cv2.IMREAD_GRAYSCALE)
     img_r = cv2.imread(str(args.folder / f"{serial}_ir2_{args.index:03d}.png"), cv2.IMREAD_GRAYSCALE)
-    dmin, dmax = fx * baseline_mm / (args.zmax * 1000), fx * baseline_mm / (args.zmin * 1000)
-
-    t0 = time.perf_counter()
-    left, h_l = detect_dots(img_l, args.min_height, args.center)
-    right, _ = detect_dots(img_r, args.min_height, args.center)
-    t1 = time.perf_counter()
-    il, ir, ncc = match(left, right, patches(img_l, left), patches(img_r, right), dmin, dmax, args.row_tol,
-                        args.min_ncc)
-    t2 = time.perf_counter()
-    matched_r = right[ir].copy()
-    if args.refine:
-        matched_r[:, 0] += refine_disparity(img_l, img_r, left[il], matched_r, args.refine)
-    t3 = time.perf_counter()
-    xyz, disp = triangulate(left[il], matched_r, fx, cx, cy, baseline_mm)
-    dy = left[il, 1] - right[ir, 1]
+    t = tecky_z_paru(img_l, img_r, (K, baseline_mm), refine=args.refine, center=args.center,
+                     zmin_mm=args.zmin * 1000, zmax_mm=args.zmax * 1000, min_height=args.min_height,
+                     row_tol=args.row_tol, min_ncc=args.min_ncc)
+    xyz, ncc, dy = t.xyz, t.ncc, t.dy
 
     n, d, inliers = ransac_plane(xyz, threshold_mm=args.plane_tol)
     dist = xyz[inliers] @ n + d
@@ -238,9 +270,9 @@ def main():
     out = args.folder / "results"
     out.mkdir(exist_ok=True)
     stem = f"dots3d_{args.index:03d}"
-    write_ply(out / f"{stem}.ply", xyz, h_l[il] * 2)
+    write_ply(out / f"{stem}.ply", xyz, t.vyska * 2)
     view = cv2.cvtColor(img_l, cv2.COLOR_GRAY2BGR)
-    for (x, y), inl in zip(left[il], inliers):
+    for (x, y), inl in zip(t.px, inliers):
         cv2.circle(view, (int(round(x)), int(round(y))), 2, (0, 200, 0) if inl else (0, 140, 255), -1)
     cv2.imwrite(str(out / f"{stem}.png"), view)
 
@@ -248,7 +280,7 @@ def main():
         "source": {"folder": args.folder.name, "index": args.index, "serial": serial, "settings": frame_settings(frame, serial)},
         "params": {k_: v for k_, v in vars(args).items() if k_ not in ("folder",)},
         "calibration": {"fx": fx, "cx": cx, "cy": cy, "baseline_mm": baseline_mm},
-        "dots": {"left": len(left), "right": len(right), "matched": int(len(il)),
+        "dots": {"left": t.pocet_l, "right": t.pocet_p, "matched": len(t.xyz),
                  "ncc_median": round(float(np.median(ncc)), 3),
                  "row_diff_px": {"median_abs": round(float(np.median(np.abs(dy))), 3),
                                  "p95_abs": round(float(np.percentile(np.abs(dy), 95)), 3)}},
@@ -259,8 +291,8 @@ def main():
                   "rms_mm": round(float(np.sqrt(np.mean(dist ** 2))), 3),
                   "p95_abs_mm": round(float(np.percentile(np.abs(dist), 95)), 3),
                   "expected_dz_for_0.1px_mm": round(float(dz_01), 3)},
-        "time_ms": {"detect": round(1000 * (t1 - t0), 1), "match": round(1000 * (t2 - t1), 1),
-                    "refine": round(1000 * (t3 - t2), 1)},
+        "time_ms": {"detect": round(t.cas_ms["detekce"], 1), "match": round(t.cas_ms["parovani"], 1),
+                    "refine": round(t.cas_ms["zpresneni"], 1)},
     }
     (out / f"{stem}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
 
