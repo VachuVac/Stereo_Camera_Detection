@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Popsaný tvar uloženého živého běhu podle DATA.md (IR snímky, meta.json s nastavením, kalibrací a posunem; u každého okamžiku tečky A a B, časy, posun, výsledek lokalizátoru)
 - [ ] Přehrání videa z 2026-12-11 přes nový zdroj dá stejný výsledek jako dosavadní vyhodnocení: 1030 / 1030 do 5 mm a 1° od fitu bez desky, 0 falešných poloh
@@ -12,3 +12,7 @@
 - [ ] Obrázky vybraných okamžiků (začátek, střed, konec, nejhorší) s obrysem modelu přes IR obou kamer, prohlédnuté
 - [ ] Lokalizátor, jeho parametry a model `mesh_v2026` beze změny
 - [ ] Výstupy do `vystupy/<čas>_<test>/`, zápis do LOG.md s odkazy na data
+
+## Comments
+
+2026-12-14: hotovo na vetvi zivy-beh, po code review opraveno.

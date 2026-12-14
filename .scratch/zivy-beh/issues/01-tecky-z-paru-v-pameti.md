@@ -4,9 +4,13 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Jedna sdílená funkce pro výpočet teček z páru v paměti; souborová cesta ji volá, žádná kopie výpočtu
 - [ ] Na vzorku snímků série a videa z 2026-12-11 dává stejné tečky jako uložená mezipaměť (počet i souřadnice v rámci zaokrouhlení float32)
 - [ ] Stávající nástroje, které tečky počítají, dál fungují (spuštění na jednom páru)
 - [ ] Bez nové závislosti; běží i na Linuxu
+
+## Comments
+
+2026-12-14: hotovo na vetvi zivy-beh, po code review opraveno.

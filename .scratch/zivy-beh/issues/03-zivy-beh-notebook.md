@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 (3D tečky z páru v paměti), 02 (Zdroj okamžiků z přehrání a vyhodnocení běhu)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Kalibrace A–B z nejnovějšího výsledku p2; když chybí nebo neprošla kontrolou, nástroj odmítne pokračovat se srozumitelnou zprávou
 - [ ] Posun kamer nastaven po spuštění; během běhu měřen u každého okamžiku, mimo pásmo jen varování a zápis; `emitter_always_on` = 0
@@ -14,3 +14,7 @@
 - [ ] Samostatný nástroj (docstring, argparse, klávesy, výpisy česky bez diakritiky), sdílí společné funkce kamer, běží i na Linuxu
 - [ ] Ověřeno na serveru s napodobenou kamerou (časy, posun, ukládání) a u sestavy krátkým zkušebním během, který se na serveru přehraje (úkol 02) se stejnými polohami
 - [ ] Přesný postup pro notebook (git pull, model v `test_object/`, příkaz, co zkopírovat zpět)
+
+## Comments
+
+2026-12-14: hotovo na vetvi zivy-beh, po code review opraveno.
