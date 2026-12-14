@@ -1,6 +1,6 @@
 """Vyhodnoceni prehraneho behu (tools/experimental/prehrani.py): pomocne vypocty nad polohami.
 
-Spusteni: python -m pytest tests -q
+Spusteni: BETON_DATA=F:/beton_snimani python -m pytest tests -q (bez dat se testy na zaznamu preskoci)
 """
 import sys
 from pathlib import Path
@@ -50,7 +50,7 @@ def test_shoda_s_ulozenym_vysledkem_hlasi_rozdily():
     assert s["max_st"] == pytest.approx(0.5, abs=1e-6)
 
 
-DATA = Path("F:/beton_snimani")
+from conftest import DATA  # noqa: E402
 VIDEO = DATA / "captures" / "20261211_170505_video_otaceni"
 
 

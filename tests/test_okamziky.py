@@ -1,6 +1,6 @@
 """Zdroj okamziku z prehrani (tools/okamziky.py): zaznam videa z 2026-12-11 a ulozeny zivy beh.
 
-Spusteni: python -m pytest tests -q
+Spusteni: BETON_DATA=F:/beton_snimani python -m pytest tests -q (bez dat se testy na zaznamu preskoci)
 """
 import json
 import sys
@@ -13,7 +13,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import okamziky  # noqa: E402
 
-DATA = Path("F:/beton_snimani")
+from conftest import DATA  # noqa: E402
 VIDEO = DATA / "captures" / "20261211_170505_video_otaceni"
 
 
