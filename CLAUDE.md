@@ -22,7 +22,7 @@ Projekt: poloha betonového pražce z IR stereo snímků D457 fitem 3D modelu. K
 - Python, OpenCV, pyrealsense2, numpy. Spouštět v conda prostředí `beton` ([environment.yml](environment.yml)). Nová závislost se přidává tam, ne jen `pip install`.
 - Snímací skripty musí běžet i na Linuxu (možný přechod na Jetson). Jen `tools/usb_diagnose.py` je pro Windows.
 - Do gitu jen kód a dokumentace, žádná data (viz `.gitignore`).
-- Commity dělá agent po každé ucelené změně, zprávy česky. Push dělá uživatel.
+- Commity dělá agent po každé ucelené změně, zprávy česky. Push na GitHub (`main`) dělá také agent, když je na `main` něco k nasazení na notebook (uživatel 2026-12-14).
 - V commitech ani v souborech žádné uvádění agenta jako autora nebo spoluautora (žádné `Co-Authored-By`, „Generated with“ apod.).
 - Skripty v `tools/` jsou samostatně spustitelné, s docstringem nahoře (účel, příklady spuštění, klávesy) a `argparse`.
 - Komentáře a výpisy v kódu česky **bez diakritiky** (konzole Windows), dokumentace v MD česky s diakritikou.
