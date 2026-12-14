@@ -152,20 +152,14 @@ def camera_params(folder, serial=None):
 
 
 def frame_points(folder, serial, idx, cam, refine, center="gauss", zmin=400):
-    """3D body vzoru z jednoho paru: (px v levem IR, xyz mm). cam = (fx, cx, cy, zakladna mm)."""
+    """3D body vzoru z jednoho ulozeneho paru (dots3d.tecky_z_paru): (px v levem IR, xyz mm).
+    cam = (fx, cx, cy, zakladna mm)."""
     fx, cx, cy, base = cam
     im_l = cv2.imread(str(folder / f"{serial}_ir1_{idx:03d}.png"), cv2.IMREAD_GRAYSCALE)
     im_r = cv2.imread(str(folder / f"{serial}_ir2_{idx:03d}.png"), cv2.IMREAD_GRAYSCALE)
-    left, _ = D.detect_dots(im_l, 8, center)
-    right, _ = D.detect_dots(im_r, 8, center)
-    il, ir, _ = D.match(left, right, D.patches(im_l, left), D.patches(im_r, right),
-                        fx * base / 4000, fx * base / zmin, 1.0, 0.6)
-    px = left[il]
-    rr = right[ir].copy()
-    if refine:
-        rr[:, 0] += D.refine_disparity(im_l, im_r, px, rr, refine)
-    xyz, _ = D.triangulate(px, rr, fx, cx, cy, base)
-    return px, xyz
+    K = np.array([[fx, 0, cx], [0, fx, cy], [0, 0, 1]])
+    t = D.tecky_z_paru(im_l, im_r, (K, base), refine=refine, center=center, zmin_mm=zmin)
+    return t.px, t.xyz
 
 
 def track_dots(px0, others, tol=1.5):
