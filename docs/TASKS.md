@@ -6,7 +6,7 @@ Krátkodobý pracovní seznam. Dlouhodobý plán je v [PLAN.md](PLAN.md), výsle
 
 ### Detekce a fit bloku v živém obrazu (od 2026-12-14)
 Pojmy v [CONTEXT.md](../CONTEXT.md), rozhodnutí v PLAN.md oddíl 8 (2026-12-14). Lokalizátor `tools/experimental/lokalizator.py`, vyhodnocení na záznamu `tools/experimental/detekce_live.py` (série 130/130, video 1030/1030, 0 falešných poloh; LOG.md 2026-12-14), úkoly v `.scratch/detekce-live/issues/`.
-- [ ] **Další cíl: živý běh na notebooku** (spec `.scratch/zivy-beh/spec.md`): nová kalibrace p2, pak krátký zkušební běh a čtyřdílný test (úkol 04, agent ho připomene před měřením). Postup pro notebook je v HANDOFF.md (oddíl „Živý běh lokalizátoru na notebooku“).
+- [ ] **Další cíl: živý běh na notebooku** (spec `.scratch/zivy-beh/spec.md`): kalibrace p2 a čtyřdílný test hotové 2026-12-14 (LOG.md), 0 falešných poloh. Zbývá: část 4 znovu s vrácením bloku, případně část 3 s dlaní na bocích. Postup pro notebook je v HANDOFF.md (oddíl „Živý běh lokalizátoru na notebooku“).
   - Hotovo (úkol 02): zdroj okamžiků z přehrání a vyhodnocení `tools/experimental/prehrani.py`, tvar uloženého živého běhu v `docs/DATA.md` (zápis `ZapisBehu` v `tools/okamziky.py`). Video z 2026-12-11 přes nový zdroj: 1030/1030, 0 falešných (LOG.md 2026-12-14).
   - Falešná poloha u živého běhu: spec chce porovnání s fitem z nezávislého startu. Fit (b) z videa 2026-12-11 (fit bez desky, `lokalizator.fit_ze_startu`) běží i bez desky, ale start bral z fitu s deskou ChArUco na stoličce (`otaceni_video.json`); živý běh desku nemá a kamery se pohnuly, start z výsledku lokalizátoru nebo z předchozího okamžiku je totéž co sledování. `prehrani.py` proto u živého běhu porovnává jen se samostatnou detekcí bez paměti (stejný detektor: odhalí falešnou polohu ze sledování, ne chybu detekce). Nezávislá reference by byla ruční anotace rohů bloku (`anotace.py`, rozšířit na živý běh) na vybraných okamžicích jako start (b); rozhodnout podle výsledku úkolu 04 (hlavně část 3, ruka přes blok).
   - Hotovo (úkol 03): nástroj `tools/zivy_beh.py`. Na serveru ověřený s napodobenými kamerami: časy, posun, zahazování starších snímků, ukládání, přehrání 30/30 se shodnými polohami (LOG.md 2026-12-14). Na kamerách neověřeno: krátký zkušební běh u sestavy a přehrání na serveru.
@@ -18,12 +18,15 @@ Pojmy v [CONTEXT.md](../CONTEXT.md), rozhodnutí v PLAN.md oddíl 8 (2026-12-14)
 
 ### Synchronizace kamer (softwarově, od 2026-12-14)
 Snímací skripty po spuštění nastaví posun B−A do 0–2 ms (`--sync-pasmo`) a ukládají posun u každého páru; `emitter_always_on` vypnutý (LOG.md 2026-12-14, ověřeno 30/30 párů oba vzory).
-- [ ] Po příštím měření `sync_kamer.py vzory <složka>`: kolik párů vidí jen jeden vzor (uživatel 2026-12-14: `always_on` vypnutý, poznat z dat)
+- [x] Po příštím měření `sync_kamer.py vzory <složka>` (2026-12-14 živé běhy: části 1–3 oba vzory u všech okamžiků, část 4 částečně u 7/25): kolik párů vidí jen jeden vzor (uživatel 2026-12-14: `always_on` vypnutý, poznat z dat)
 
 ### Přesnost polohy
 - [ ] Podélná chyba polohy bloku ±2,7 mm podle strany natočení: ověřit měřítko hloubky (deska v několika vzdálenostech, metrem změřená délka a vzdálenost kamer)
 - [ ] Ruční anotace polohy bloku (`vystupy/anotace/index.html`, `anotace.py porovnej`): hotové 2 snímky (0° a −62°), reference pro přesnost fitu; rozšířit na další snímky série a videa, až bude potřeba
 - [ ] Rozdíl kalibrace z bloku a z desky (2026-12-03 ~1,4°) a měřítko ~0,5 %: na datech s přesným modelem se rozdíl polohy z A a z B mění s úhlem (LOG.md 2026-12-13), kalibraci se nepřipisuje; uzavřít po ověření měřítka hloubky
+
+- [ ] Nesrovnalost (úkol 04, část 4, LOG.md 2026-12-14): nastavení posunu nevyšlo (20 restartů, +11,1 ms) a živý běh přesto pokračoval; v běhu změřeno +2,9 ms. Prověřit, proč se liší, a jestli má běh při neúspěšném nastavení skončit nebo jen varovat.
+- [ ] Přehrát živé běhy 2026-12-14 s modelem `mesh_v2026_1k` (poloha, kvalita, čas proti plnému modelu; uživatel 2026-12-14).
 
 ## Připomínat uživateli (až bude detekce z obou kamer spolehlivá)
 - **Detekce a fit z jediné kamery** (záloha při zakrytí jedné kamery). Uživatel 2026-12-14: řešit až po spolehlivé detekci z obou kamer; agent má připomenout.

@@ -17,6 +17,31 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-14 – Živý běh – kalibrace p2 a čtyřdílný test u sestavy (úkol 04)
+- Sestava: kamery vedle sebe jako 2026-12-11, blok naležato na stoličce, emitory AB, IR Y8 1280 × 800, 30 FPS, 12 ms, gain 16, 360 mW, `emitter_always_on` 0. Nástroj `tools/zivy_beh.py`, model `mesh_v2026_osy.stl`, každá část ~60 s.
+- Data:
+  - Kalibrace `captures/20261214_181409_kalibrace` (11 poloh desky): reprojekce 0,309 px, liché/sudé 0,25 mm / 0,068°, vzdálenost kamer 640,5 mm, úhel 41,01°, měřítko desky 1,0058, **V PORADKU**. Proti 2026-12-11 (640,7–642,1 mm, 40,96–41,04°) se kamery skoro nepohnuly.
+  - Běhy `captures/20261214_182127_live_1_stoji`, `…_182535_live_2_otaceni`, `…_182803_live_3_ruka`, `…_183005_live_3_ruka_2`, `…_183257_live_4_pryc`.
+  - Přehrání (samostatná detekce na každém okamžiku) `vystupy/20261214_18373*_prehrani_20261214_*_live_*/` (`prehrani.md`, obrázky prohlédnuté).
+- Očekávání: (1) poloha stabilní ~1 mm a 0,2°, jen sledování; (2) sledování blok neztratí; (3) správná poloha nebo „blok tu není“, falešná poloha je nález; (4) „blok tu není“ do několika okamžiků, po vrácení nová detekce.
+- Výsledek:
+  - **Všechny běhy: přehrání na serveru = živý výsledek** (22, 25, 22, 22, 25 okamžiků, max rozdíl 0,000 mm / 0,000°, stejný druh). 0,35–0,41 okamžiku za sekundu, lokalizace medián 0,13–0,16 s, tečky 1,5–2,2 s.
+  - **1 stojí:** 22/22 nalezeno, 1 detekce + 21 sledování. Rozptyl středu RMS 0,51 mm (max 1,25 mm, rozsah xyz 1,8 / 0,8 / 0,5 mm), natočení RMS 0,28° (max 0,55°). Samostatná detekce souhlasí 22/22.
+  - **2 otáčení:** 25/25 nalezeno, 1 detekce + 24 sledování, 0 ztrát, natočení až ~50° od začátku. Samostatná detekce souhlasí 25/25.
+  - **3 ruka (2 běhy):** falešná poloha **0**. Uživatel blok místo dlaní objímal (předklon, obě paže přes blok, pak držel konce). Sledování drželo správnou polohu i pod rukama (obrázky 3_ruka 12, 3_ruka_2 18), samostatná detekce bez paměti tam blok většinou nenašla. Při objetí celým tělem „blok tu není“ (3_ruka 16–21, 3_ruka_2 8–9). Ve 3_ruka_2 po uvolnění **nová detekce správně** (okamžik 10, shoda se samostatnou detekcí 0,0 mm). Ve 3_ruka 21 blok drží ruce za konce a detekce ho odmítla (343 bodů, 87,8 % do 5 mm), tedy opatrná, ne falešná. 3_ruka_2 okamžik 4: samostatná detekce 745 mm jinde, sledování na obrázku sedí (chyba samostatné detekce).
+  - **4 pryč:** blok byl ze stoličky pryč po celý běh: 25/25 „blok tu není“, 0 falešných. Vrácení bloku v záznamu není.
+  - Posun kamer: části 1–3 v pásmu (−1,8 až +1,4 ms), `vzory` oba u všech okamžiků. **Část 4: nastavení posunu nevyšlo** (20 restartů B, 69 s, konec na +11,1 ms, `v_pasmu` false) a běh přesto pokračoval; u okamžiků pak změřeno +2,8 až +3,1 ms (mimo pásmo 25×, vzory oba 18, částečně 7). Rozdíl 11,1 ms při nastavení proti 2,9 ms v běhu je nevysvětlený.
+- Hodnocení:
+  - (1) poloha splněno (0,5 mm RMS), natočení 0,28° RMS mírně nad očekáváním 0,2°.
+  - (2) splněno.
+  - (3) splněno, žádná falešná poloha; scénář se ale lišil (objetí, ne dlaň na bocích), takže jednotlivé boky a horní plocha samostatně ověřené nejsou.
+  - (4) „blok tu není“ splněno, vrácení bloku neověřeno v části 4. Cesta „ztráta → nová detekce“ je ale ověřená ve 3_ruka_2.
+  - Nesrovnalost: běh pokračuje i po neúspěšném nastavení posunu, a rozdíl mezi posunem při nastavení a v běhu.
+- Další krok: návrh uživateli: zopakovat část 4 s vrácením bloku (a případně část 3 s dlaní na bocích); prověřit nastavení posunu v části 4; přehrát běhy s modelem `mesh_v2026_1k` (rychlost, uživatel 2026-12-14).
+- Rozhodnutí uživatele:
+
+---
+
 ## 2026-12-14 – Živý běh – nástroj pro notebook, ověření s napodobenými kamerami (úkol 03)
 - Kód: `tools/zivy_beh.py`. Kalibrace A–B z nejnovější p2 (`captures/*_kalibrace/results/calib_pair.json`). Když chybí, nepovedla se nebo `v_poradku` není true, běh nezačne; starší kalibrace se nepoužije. Role kamer se berou z kalibrace. Kamery spouští `capture_2cam.open_pair` (`global_time`, `emitter_always_on` = 0, nastavení posunu do `--sync-pasmo`). Smyčka: poslední současný pár (fronta se vyprázdní, kamera o snímek pozadu počká na další) → `tecky_z_paru` A a B (float32 jako v uložených tečkách) → lokalizátor beze změny → `ZapisBehu` → náhled. Posun mimo pásmo jen varuje a zapíše `posun_mimo_pasmo`. Výpočet běží ve vlákně a okno se mezitím obsluhuje. Nový záznam kamer `capture_2cam.meta_kamer` sdílí `Session` i živý běh. Testy `tests/test_zivy_beh.py` (11), celkem 24 testů prošlo.
 - Ověření na serveru bez kamer: `--simulace` = napodobené kamery přehrávají IR snímky videa 2026-12-11 v reálném čase (30 FPS, B posunutá o zadaný posun), kalibrace ze série (`--kalibrace-serie`). Příkaz: `python tools/zivy_beh.py --nazev overeni --data F:/beton_snimani --simulace F:/beton_snimani/captures/20261211_170505_video_otaceni --kalibrace-serie --max-okamziku 30 --bez-nahledu`.

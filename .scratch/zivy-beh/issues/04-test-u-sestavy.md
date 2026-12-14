@@ -14,3 +14,7 @@
 - [ ] Blok pryč a zpět: za kolik okamžiků „blok tu není“, po vrácení nová detekce a správná poloha (cesta „ztráta → nová detekce“)
 - [ ] `python tools/sync_kamer.py vzory captures/<cas>_live_<název>` (čte živý běh zdrojem okamžiků z přehrání): kolik okamžiků vidělo jen jeden vzor, počty teček v levém IR; posun kamer během běhu
 - [ ] Zápis do LOG.md s odkazy na data, aktualizace TASKS.md, při změně závěru SHRNUTI.md
+
+## Comments
+
+2026-12-14: kalibrace a čtyři části změřené, vyhodnocení v LOG.md 2026-12-14. Otevřené: část 4 bez vrácení bloku, část 3 jiný scénář (objetí), nastavení posunu v části 4 nevyšlo.
