@@ -17,7 +17,7 @@ Nástroj `tools/zivy_beh.py` (spec `.scratch/zivy-beh/spec.md`, úkol 03). Na se
    - Na konci se vypíše `Ulozeno: ...\captures\<YYYYMMDD_HHMMSS>_live_zkouska`.
 5. **Zkopírovat zpět na server** do `F:\beton_snimani\captures\` celé složky: `captures\<cas>_kalibrace` (z kroku 3) a `captures\<cas>_live_zkouska` (z kroku 4).
 
-**Na serveru:** `python tools/experimental/prehrani.py F:/beton_snimani/captures/<cas>_live_zkouska` porovná polohy z přehrání s uloženými (musí se shodovat), spočítá samostatnou detekci na každém okamžiku a vytvoří obrázky. `python tools/sync_kamer.py vzory F:/beton_snimani/captures/<cas>_live_zkouska` zatím umí jen měření se snímky v `meta.json`. U živého běhu jsou vzory v `prehrani.md` (řádek „Posun kamer“).
+**Na serveru:** `python tools/experimental/prehrani.py F:/beton_snimani/captures/<cas>_live_zkouska` porovná polohy z přehrání s uloženými (musí se shodovat), spočítá samostatnou detekci na každém okamžiku a vytvoří obrázky. `python tools/sync_kamer.py vzory F:/beton_snimani/captures/<cas>_live_zkouska` dá u živého běhu třídy vzorů projektoru (oba / částečně / jen vlastní) s počty teček v levém IR A a B, stejně jako u záznamů (`results/vzory.json`, `vystupy/<složka>/vzory.png`). Třídy podle posunu jsou i v `prehrani.md` (řádek „Posun kamer“).
 
 **Pozor při otáčení (část 2 testu):** při ~0,25 okamžiku za sekundu je mezi okamžiky ~4 s. V napodobeném běhu na videu z 2026-12-11 (otáčení ~3,5°/s, tedy ~14° mezi okamžiky) sledování 7× z 30 ztratilo blok. Pokaždé ho hned našla nová detekce a polohy byly správné. Pro test „sledování blok neztratí“ otáčet pomalu, nejvýš ~1°/s.
 

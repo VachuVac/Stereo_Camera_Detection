@@ -12,5 +12,5 @@
 - [ ] Pomalé otáčení: sledování blok neztratí; počet nových detekcí
 - [ ] Ruka přes blok: kdy správná poloha, kdy „blok tu není“, kdy falešná poloha (nález pro slabinu zakrytého bloku)
 - [ ] Blok pryč a zpět: za kolik okamžiků „blok tu není“, po vrácení nová detekce a správná poloha (cesta „ztráta → nová detekce“)
-- [ ] `vzory`: kolik okamžiků vidělo jen jeden vzor; posun kamer během běhu
+- [ ] `python tools/sync_kamer.py vzory captures/<cas>_live_<název>` (čte živý běh zdrojem okamžiků z přehrání): kolik okamžiků vidělo jen jeden vzor, počty teček v levém IR; posun kamer během běhu
 - [ ] Zápis do LOG.md s odkazy na data, aktualizace TASKS.md, při změně závěru SHRNUTI.md

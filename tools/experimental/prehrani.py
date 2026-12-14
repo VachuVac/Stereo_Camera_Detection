@@ -134,16 +134,6 @@ def reference_videa(zdroj, ok):
     return [(np.array(ref[o.index]["R"]), np.array(ref[o.index]["t"])) for o in ok]
 
 
-def hardwarove_casy(meta):
-    sync = meta.get("sync") or {}
-    if sync.get("domena_casu"):
-        return sync["domena_casu"] == "global_time/global_time"
-    if "frames" not in meta:
-        return False
-    from sync_kamer import hardwarove_casy as hw
-    return hw(meta, {v.get("role", r): s for r, (s, v) in zip("AB", meta["cameras"].items())})
-
-
 def prehraj(args):
     slozka = Path(args.slozka).resolve()
     data = args.data or slozka.parent.parent
@@ -266,7 +256,7 @@ def pasmo_behu(meta):
 
 
 def souhrn_behu(zdroj, rows, args):
-    from sync_kamer import trida_vzoru
+    from sync_kamer import hardwarove_casy, trida_vzoru
     n = len(rows)
     found = [r for r in rows if r["nalezen"]]
     det = [r for r in rows if r["druh"] == "detekce"]
@@ -313,7 +303,7 @@ def souhrn_behu(zdroj, rows, args):
         s["delka_behu_s"] = round(float((ta[-1] - ta[0]) / 1000), 1)
         s["okamziku_za_s"] = round(float((n - 1) / max(s["delka_behu_s"], 1e-3)), 2)
     p = np.array([r["posun_ms"] for r in rows])
-    hw = hardwarove_casy(zdroj.meta)
+    hw = hardwarove_casy(zdroj.meta, zdroj.serials)
     pasmo = pasmo_behu(zdroj.meta)
     s["posun_ms"] = {"min": float(p.min()), "max": float(p.max()), "median": float(np.median(p)),
                      "mimo_pasmo": None if pasmo is None else
@@ -376,9 +366,10 @@ def zprava(slozka, zdroj, rows, s, args):
     mimo = (f"mimo pasmo {p['pasmo']} ms: {p['mimo_pasmo']}" if p["pasmo"] is not None else
             "posun se pri behu nenastavoval (--sync-pasmo vyp), pasmo neplati")
     L.append(f"- Posun kamer B - A: {p['min']:+.2f} .. {p['max']:+.2f} ms (median {p['median']:+.2f}), {mimo}; "
-             f"hardwarove casy: {p['hardwarove_casy']}. Vzory projektoru podle "
-             f"posunu: {s['vzory']}. Tecek A min {s['tecek']['A']['min']} median {s['tecek']['A']['median']:.0f}, B min "
-             f"{s['tecek']['B']['min']} median {s['tecek']['B']['median']:.0f}.")
+             f"hardwarove casy: {p['hardwarove_casy']}. Vzory projektoru podle posunu: {s['vzory']} (pocty tecek "
+             f"v levem IR podle tridy: python tools/sync_kamer.py vzory {slozka.name}). 3D tecek A min "
+             f"{s['tecek']['A']['min']} median {s['tecek']['A']['median']:.0f}, B min {s['tecek']['B']['min']} median "
+             f"{s['tecek']['B']['median']:.0f}.")
     return "\n".join(L) + "\n"
 
 

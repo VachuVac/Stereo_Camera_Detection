@@ -17,7 +17,8 @@ Rezimy na notebooku (kamery pripojene):
   nastav    restartuje kameru B, dokud |posun| neni v zadanem pasmu, pak posun jeste chvili sleduje
 Rezimy na serveru (kamery netreba):
   vyhodnot  pocet tecek v levem IR kamery A a B pro kazdy par z rezimu posun, tabulka a graf podle posunu
-  vzory     pro libovolne mereni dvema kamerami (serie, video): posun kazdeho paru s emitory AB a pocet tecek,
+  vzory     pro libovolne mereni dvema kamerami (serie, video) i ulozeny zivy beh (captures/<cas>_live_<nazev>,
+            cte se zdrojem okamziku z prehrani, okamzik = par): posun kazdeho paru s emitory AB a pocet tecek,
             kolik paru vidi oba vzory, jen castecne, nebo jen vlastni vzor. Hranice podle posunu z mereni
             2026-12-14 (captures/20261214_162135_sync_posun): |posun| <= 3 ms oba vzory, 3-11 ms castecne,
             > 11 ms jen vlastni. Posun je spolehlivy jen s hardwarovymi casy obou kamer (sensor_timestamp).
@@ -31,7 +32,8 @@ Spusteni:
   python tools/sync_kamer.py drift --sekund 300
   python tools/sync_kamer.py nastav --pasmo 8,12
   python tools/sync_kamer.py vyhodnot captures/<cas>_sync_posun
-  python tools/sync_kamer.py vzory captures/<cas>_video_otaceni --krok 5
+  python tools/sync_kamer.py vzory captures/<cas>_video_otaceni --kazdy 5
+  python tools/sync_kamer.py vzory captures/<cas>_live_stoji
 
 Klavesy: zadne; Ctrl+C mereni prerusi, uz ulozene snimky a meta.json zustanou.
 """
@@ -341,36 +343,59 @@ def pocet_tecek(cesta):
 
 def hardwarove_casy(meta, serial):
     """True, kdyz maji obe kamery hardwarove casy: podle nastaveni posunu pri snimani (meta.sync), jinak podle
-    metadat prvniho snimku, ktery je ma (video uklada metadata jen u jasnych paru)."""
-    if meta.get("sync", {}).get("domena_casu"):
+    metadat prvniho snimku, ktery je ma (video uklada metadata jen u jasnych paru). Bez obojiho (zivy beh bez
+    zaznamu domeny casu) False."""
+    if (meta.get("sync") or {}).get("domena_casu"):
         return meta["sync"]["domena_casu"] == "global_time/global_time"
-    for f in meta["frames"]:
+    for f in meta.get("frames", []):
         md = [f["cameras"][serial[r]]["ir1"].get("metadata") for r in "AB"]
         if all(m is not None for m in md):
             return all("sensor_timestamp" in m for m in md)
     return False
 
 
-def rezim_vzory(folder, kazdy, workers):
-    from concurrent.futures import ProcessPoolExecutor
+def pary_vzoru(folder, kazdy=1):
+    """Pary s emitory AB pro vzory: (meta, serial {"A", "B"}, [{"index", "step", "posun_ms", "cesty": (levy IR A,
+    levy IR B)}]). Ulozeny zivy beh (okamziky.jsonl) se cte zdrojem okamziku z prehrani (okamziky.prehrani,
+    kazdy okamzik = par, emitory AB po cely beh), ostatni mereni z meta.json["frames"] (bez always_on)."""
+    import okamziky
+    folder = Path(folder)
+    if (folder / okamziky.OKAMZIKY).exists():
+        zdroj = okamziky.prehrani(folder)
+        pary = [{"index": o.index, "step": "zivy_beh", "posun_ms": o.posun_ms,
+                 "cesty": (o.ir_cesta("A"), o.ir_cesta("B"))} for o in list(zdroj.okamziky())[::kazdy]]
+        return zdroj.meta, zdroj.serials, pary
     meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
     serial = {v["role"]: s for s, v in meta["cameras"].items()}
     fps = next(iter(meta["cameras"].values()))["fps"]
-    snimky = [f for f in meta["frames"] if f["emitters"] == "AB" and not f.get("always_on")][::kazdy]
+    pary = []
+    for f in [f for f in meta["frames"] if f["emitters"] == "AB" and not f.get("always_on")][::kazdy]:
+        tA = f["cameras"][serial["A"]]["ir1"]["timestamp_ms"]
+        tB = f["cameras"][serial["B"]]["ir1"]["timestamp_ms"]
+        pary.append({"index": f["index"], "step": f.get("step"),
+                     "posun_ms": f.get("posun_ms", posun_snimku(tA, tB, fps)),
+                     "cesty": tuple(folder / f"{serial[r]}_ir1_{f['index']:03d}.png" for r in "AB")})
+    return meta, serial, pary
+
+
+def rezim_vzory(folder, kazdy, workers, vystupy=ROOT / "vystupy"):
+    """Vzory projektoru pro mereni dvema kamerami nebo ulozeny zivy beh: trida podle posunu a pocet tecek v levem
+    IR A a B u kazdeho paru. Zapise <folder>/results/vzory.json a <vystupy>/<folder>/vzory.png."""
+    from concurrent.futures import ProcessPoolExecutor
+    folder = Path(folder)
+    meta, serial, snimky = pary_vzoru(folder, kazdy)
     hw = hardwarove_casy(meta, serial)
     if not hw:
         print("POZOR: kamera bez hardwarovych casu (chybi sensor_timestamp v metadatech), posun je posunuty "
               "o zpozdeni prenosu (LOG 2026-12-14); tridy podle posunu neplati (trida 'nezname'), "
               "rozhoduje pocet tecek.")
-    cesty = [folder / f"{serial[r]}_ir1_{f['index']:03d}.png" for f in snimky for r in "AB"]
+    cesty = [c for f in snimky for c in f["cesty"]]
     with ProcessPoolExecutor(workers) as pool:
         pocty = list(pool.map(pocet_tecek, cesty, chunksize=4))
     radky = []
     for k, f in enumerate(snimky):
-        tA = f["cameras"][serial["A"]]["ir1"]["timestamp_ms"]
-        tB = f["cameras"][serial["B"]]["ir1"]["timestamp_ms"]
-        p = f.get("posun_ms", posun_snimku(tA, tB, fps))
-        radky.append({"index": f["index"], "step": f.get("step"), "posun_ms": p,
+        p = f["posun_ms"]
+        radky.append({"index": f["index"], "step": f["step"], "posun_ms": p,
                       "trida": trida_vzoru(p) if hw else "nezname",
                       "tecek_A": pocty[2 * k], "tecek_B": pocty[2 * k + 1]})
     souhrn = {t: sum(r["trida"] == t for r in radky) for t in ("oba", "castecne", "jen_vlastni", "nezname")}
@@ -385,7 +410,7 @@ def rezim_vzory(folder, kazdy, workers):
                 "souhrn": souhrn, "pary": radky}
     (folder / "results").mkdir(exist_ok=True)
     (folder / "results" / "vzory.json").write_text(json.dumps(vysledek, indent=2), encoding="utf-8")
-    out = ROOT / "vystupy" / folder.name
+    out = Path(vystupy) / folder.name
     out.mkdir(parents=True, exist_ok=True)
     import matplotlib
     matplotlib.use("Agg")
