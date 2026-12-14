@@ -17,6 +17,19 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-14 – Rozhodnutí: reference = ruční anotace, hrany vyřazeny
+- Uživatel: poloha z hran v obraze není vizuálně přesná, vyřazuje se. Reference pro přesnost fitu je jen ruční anotace rohů. `anotace_hrany.py` odstraněn z repozitáře (zůstává v historii, commit 59da01b); jeho výstupy `vystupy/anotace/hrany*.json/png` jsou neplatné.
+- Fit (AB) − anotace, posun středu v osách bloku a natočení, data `vystupy/anotace/porovnani.json`:
+
+  | snímek | délka | šířka | výška | kolem příčné | kolem dlouhé | kolem svislé | rohy průměr / max |
+  |---|---|---|---|---|---|---|---|
+  | 0° | +0,95 mm | +1,74 mm | +0,82 mm | +0,48° | −0,34° | −0,23° | 3,4 / 5,7 mm |
+  | −62° | +0,59 mm | −1,32 mm | −0,29 mm | +0,37° | +0,84° | −0,02° | 2,6 / 4,5 mm |
+
+- Další krok: uživatel anotuje další snímky, pak `anotace.py porovnej`.
+
+---
+
 ## 2026-12-13 – Fit proti obrazu: ruční anotace rohů a dorovnání na hrany (série 0° a −62°)
 - Data: jasné páry bez emitorů `captures/20261211_163245_otaceni_0` (index 0, deska 0°) a `captures/20261211_163721_otaceni_60` (deska −62,3°). Anotace uživatele `vystupy/anotace/anotace.json` (22 a 25 kliků v A i B), výsledky `vystupy/anotace/porovnani.json`, `vystupy/anotace/hrany.json`, obrázky `vystupy/anotace/hrany_serie_*.png`.
 - Metoda: obě reference jsou nezávislé na hloubce z teček, jen 2D obraz + intrinsiky + kalibrace A–B. Kliky: poloha modelu z rohů (`anotace.py porovnej`), chyba kliků 1,1 px (1 px ≈ 1,8 mm). Hrany: poloha z ~2 800–3 300 bodů hran v obou kamerách (`anotace_hrany.py`), zbytek 1,4 px; start z kliků i z fitu dá stejnou polohu. Hrany z jediné kamery nemají určenou hloubku (6–15 mm), nepoužívat.
