@@ -27,7 +27,7 @@ import numpy as np
 
 import rig2cam as R
 from capture_2cam import Session, close_pair, grab, open_pair, run_plan, switch_emitters
-from common import BOARDS, IR_OPTIONS, SETTLE_FRAMES, camera_info, read_options
+from common import BOARDS, IR_OPTIONS, SETTLE_FRAMES, camera_info, posun_snimku, read_options
 
 WINDOW = "Video: kamera A | kamera B"
 WRITERS = 8
@@ -89,6 +89,7 @@ def record(cams, session, args):
                                    np.asanyarray(frame.get_data()).copy())
                         rec["cameras"][cam.serial][name] = {"frame_number": frame.get_frame_number(),
                                                             "timestamp_ms": frame.get_timestamp()}
+                rec["posun_ms"] = posun_snimku(pairs[0][0].get_timestamp(), pairs[1][0].get_timestamp(), args.fps)
                 frames.append(rec)
                 session.frames.append(rec)
                 if time.monotonic() - start > args.seconds:

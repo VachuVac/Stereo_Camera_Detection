@@ -15,8 +15,10 @@ Dva rezimy:
 
 Vystup podle docs/DATA.md: captures/<cas>_<test>/<serial>_ir1_<index>.png a _ir2_ pro obe kamery;
 stejny index = obe kamery ve stejnem stavu emitoru. meta.json: obe kamery s tovarni kalibraci, u snimku stav
-emitoru, nastaveni a metadata obou kamer. Kamery nejsou hardwarove synchronizovane (snimky tesne po sobe),
-scena musi stat.
+emitoru, nastaveni a metadata obou kamer. Kamery nejsou hardwarove synchronizovane. Po spusteni se casovy posun
+B proti A nastavi restartem kamery B do pasma --sync-pasmo (vychozi 0-2 ms: snimky soucasne a obe kamery vidi oba
+vzory projektoru, LOG 2026-12-14); posun kazdeho ulozeneho paru je v meta.json (posun_ms). Projektory sviti jen
+behem expozice sve kamery (emitter_always_on = 0).
 
 Spusteni:
   python tools/capture_2cam.py --preview
@@ -35,8 +37,9 @@ import cv2
 import numpy as np
 import pyrealsense2 as rs
 
-from common import (IR_FORMATS, IR_OPTIONS, SETTLE_FRAMES, TEMPERATURES, apply_ir, camera_info, find_device,
-                    frame_metadata, image_stats, info, ir_calibration, new_capture_folder, read_options, wait_pair)
+from common import (IR_FORMATS, IR_OPTIONS, SETTLE_FRAMES, SYNC_PASMO_MS, TEMPERATURES, apply_ir, camera_info,
+                    find_device, frame_metadata, image_stats, info, ir_calibration, new_capture_folder, posun_snimku,
+                    read_options, set_option, wait_pair, zmer_posun)
 
 STATES = ("AB", "A", "B", "0")
 EXPOSURE_STEP = 2 ** 0.5
@@ -70,7 +73,14 @@ def parse_args():
     p.add_argument("-n", "--count", type=int, default=10, help="paru na kazdy stav emitoru, vychozi: %(default)s")
     p.add_argument("--settle", type=float, default=SETTLE_S, help="s po prepnuti emitoru, vychozi: %(default)s")
     p.add_argument("--note", default="", help="poznamka do meta.json (sestava, vzdalenosti)")
+    add_sync_args(p)
     return p.parse_args()
+
+
+def add_sync_args(p):
+    p.add_argument("--sync-pasmo", default="%g,%g" % SYNC_PASMO_MS,
+                   help="povoleny |posun| kamer B-A v ms min,max; po spusteni se B restartuje, dokud v nem neni; "
+                        "'vyp' = nenastavovat; vychozi: %(default)s")
 
 
 def open_camera(dev, args):
@@ -81,7 +91,10 @@ def open_camera(dev, args):
         cfg.enable_stream(rs.stream.infrared, index, args.width, args.height, IR_FORMATS[args.format], args.fps)
     pipe = rs.pipeline()
     started = pipe.start(cfg)
-    return SimpleNamespace(dev=dev, serial=serial, sensor=dev.first_depth_sensor(), pipe=pipe, started=started)
+    sensor = dev.first_depth_sensor()
+    set_option(sensor, "global_time_enabled", 1)  # casy obou kamer v case pocitace, posun jde merit
+    set_option(sensor, "emitter_always_on", 0)    # projektor jen behem expozice (rozhodnuti 2026-12-14)
+    return SimpleNamespace(dev=dev, serial=serial, sensor=sensor, pipe=pipe, started=started)
 
 
 def open_pair(args):
@@ -100,7 +113,44 @@ def open_pair(args):
             close_pair(cams)
             raise RuntimeError(f"Kamera {info(dev, rs.camera_info.serial_number)}: IR {args.format.upper()} "
                                f"{args.width}x{args.height} @ {args.fps} nejde spustit: {e}") from e
+    pasmo = getattr(args, "sync_pasmo", "%g,%g" % SYNC_PASMO_MS)
+    if pasmo != "vyp":
+        cams[0].sync = nastav_posun(cams, args, tuple(float(x) for x in pasmo.split(",")))
     return cams
+
+
+def restart_b(cams, args):
+    """Zastavi a znovu spusti stream kamery B: posun B proti A se nastavi znovu (nahodne). Stav emitoru zustava
+    v nastaveni senzoru."""
+    cams[1].pipe.stop()
+    cams[1] = open_camera(cams[1].dev, args)
+    grab(cams, skip=SETTLE_FRAMES)
+
+
+def nastav_posun(cams, args, pasmo, max_pokusu=20, tisk=print):
+    """Restartuje kameru B, dokud |posun| B-A neni v pasmu (min, max) ms. Restart trva ~6 s. Kdyz se to nepovede,
+    jen varuje (mereni pokracuje). Vraci zaznam do meta.json."""
+    start = time.monotonic()
+    grab(cams, skip=SETTLE_FRAMES)
+    pokusy = []
+    for k in range(max_pokusu):
+        if k:
+            restart_b(cams, args)
+        m = zmer_posun([c.pipe for c in cams], args.fps, n=30)
+        pokusy.append(m)
+        a, _, b = m["domena_casu"].partition("/")
+        if a != b or a != "global_time":
+            tisk(f"POZOR: casy kamer {m['domena_casu']}, posun nejde spolehlive merit (metadata kamery? HANDOFF)")
+            break
+        if pasmo[0] <= abs(m["posun_ms"]) <= pasmo[1]:
+            break
+    hotovo = pasmo[0] <= abs(pokusy[-1]["posun_ms"]) <= pasmo[1]
+    rec = {"pasmo_ms": list(pasmo), "posun_ms": pokusy[-1]["posun_ms"], "v_pasmu": hotovo,
+           "pokusu": len(pokusy), "trvalo_s": round(time.monotonic() - start, 1),
+           "posuny_ms": [p["posun_ms"] for p in pokusy], "domena_casu": pokusy[-1]["domena_casu"]}
+    tisk(f"Posun kamer B-A {rec['posun_ms']:+.2f} ms ({'v pasmu' if hotovo else 'MIMO PASMO'} "
+         f"{pasmo[0]:g}-{pasmo[1]:g} ms), pokusu {rec['pokusu']}, {rec['trvalo_s']} s")
+    return rec
 
 
 def close_pair(cams):
@@ -169,6 +219,9 @@ class Session:
                         for role, cam in zip("AB", cams)},
             "frames": self.frames,
         }
+        if getattr(cams[0], "sync", None):
+            self.meta["sync"] = cams[0].sync
+        self.fps = args.fps
 
     def save(self, pairs, state, **extra):
         """extra: dalsi udaje ke snimku (napr. step="series")."""
@@ -183,6 +236,7 @@ class Session:
                 rec[name] = {"frame_number": frame.get_frame_number(), "timestamp_ms": frame.get_timestamp(),
                              **image_stats(image), "metadata": frame_metadata(frame)}
             record["cameras"][cam.serial] = rec
+        record["posun_ms"] = posun_snimku(pairs[0][0].get_timestamp(), pairs[1][0].get_timestamp(), self.fps)
         self.frames.append(record)
         self.write()
         return record

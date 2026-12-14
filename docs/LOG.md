@@ -17,6 +17,14 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-14 – Synchronizace kamer – nastavení posunu ve snímacích skriptech
+- Rozhodnutí uživatele: `emitter_always_on` vypnutý, kolik snímků vidí jen jeden vzor poznat z dat; hardwarová synchronizace dál jen připomínka (PLAN oddíl 8).
+- Kód: měření posunu v `tools/common.py` (`zmer_posun`, `posun_snimku`); `capture_2cam.open_pair` po spuštění volá `nastav_posun` (restart B, dokud |posun| není v `--sync-pasmo`, výchozí 0–2 ms, nejvýš 20 pokusů; při neúspěchu jen varuje), nastaví `global_time_enabled` = 1 a `emitter_always_on` = 0. Výsledek nastavení v `meta.json` (`sync`), posun každého uloženého páru (`posun_ms`), i ve videu p5. Platí pro p1–p5 i `capture_2cam.py`.
+- Nový režim `sync_kamer.py vzory <složka>` (server): pro páry s emitory AB posun a počet teček, třídy podle posunu (≤ 3 ms oba vzory, 3–11 ms částečně, > 11 ms jen vlastní; hranice z `captures/20261214_162135_sync_posun`). Bez hardwarových časů třída „neznámé“.
+- Ověřeno: na serveru jen bez kamer (načtení všech skriptů, `nastav_posun` s napodobenými kamerami, `vzory` na `captures/20261214_162135_sync_posun` a na videu 2026-12-11: video nemá hardwarové časy kamery A, třídy proto neznámé, tečky A medián 7696, B 8044 = oba vzory, posun tam byl skutečně ~0). Na kamerách neověřeno.
+
+---
+
 ## 2026-12-14 – Synchronizace kamer – viditelnost vzorů a drift s hardwarovými časy, teploty
 - Sestava: stejná, obě kamery `global_time` (metadata zapnutá).
 - Data: `captures/20261214_162135_sync_posun` (12 restartů B), `captures/20261214_162419_sync_drift` (10 min), `captures/20261214_163500_sync_info`. Vyhodnocení `captures/20261214_162135_sync_posun/results/sync_posun.json`, graf `vystupy/20261214_162135_sync_posun/sync_posun.png`.

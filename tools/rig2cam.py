@@ -21,6 +21,8 @@ def add_stream_args(p):
     p.add_argument("--settle", type=float, default=0.8,
                    help="nejkratsi cekani v s po prepnuti emitoru, vychozi: %(default)s")
     p.add_argument("--note", default="", help="poznamka do meta.json (sestava, vzdalenosti)")
+    from capture_2cam import add_sync_args
+    add_sync_args(p)
 
 
 def latest(name, pattern):

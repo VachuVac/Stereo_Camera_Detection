@@ -1,5 +1,6 @@
 """Spolecne funkce pro skripty s kamerami RealSense: vyhledani kamery, kalibrace, nastaveni, slozky dat."""
 import json
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -151,3 +152,38 @@ def geometrie_kamer(meta):
     from calib2cam import camera_geometry          # zde: calib2cam pres calib_pair importuje common
     serials = dict(zip("AB", meta["cameras"]))
     return serials, {r: camera_geometry(meta["cameras"][s]) for r, s in serials.items()}
+
+
+# --- casovy posun kamer A a B (bez hardwarove synchronizace, LOG 2026-12-14) ------------------------------------
+SYNC_PASMO_MS = (0.0, 2.0)  # vychozi povoleny |posun|: snimky soucasne, oba vzory projektoru videt
+
+
+def zabal(d, T):
+    """Rozdil casu do <-T/2, T/2)."""
+    return (np.asarray(d) + T / 2) % T - T / 2
+
+
+def posun_snimku(tA, tB, fps):
+    """Posun B - A v ms (zabaleny na periodu) z casovych znacek dvou snimku."""
+    return round(float(zabal(tB - tA, 1000.0 / fps)), 3)
+
+
+def zmer_posun(pipes, fps, n=60):
+    """Posun B proti A z n snimku kazde ze dvou pipeline. Prumer pres kruh (posun je periodicky), rozptyl kolem
+    nej, periody a domena casu obou kamer (posun ma smysl jen pri global_time u obou)."""
+    T = 1000.0 / fps
+    casy = [[], []]
+    domena = [None, None]
+    for _ in range(n):
+        for k, pipe in enumerate(pipes):
+            fs = pipe.wait_for_frames(5000)
+            casy[k].append(fs.get_timestamp())
+            domena[k] = enum_name(fs.get_frame_timestamp_domain())
+    tA, tB = np.array(casy[0]), np.array(casy[1])
+    d = zabal(tB[:, None] - tA[None, :], T).ravel()
+    posun = T * np.angle(np.mean(np.exp(2j * np.pi * d / T))) / (2 * np.pi)
+    odchylky = zabal(zabal(tB - tA, T) - posun, T)
+    return {"posun_ms": round(float(posun), 3), "rozptyl_ms": round(float(np.std(odchylky)), 3),
+            "perioda_A_ms": round(float(np.median(np.diff(tA))), 4),
+            "perioda_B_ms": round(float(np.median(np.diff(tB))), 4),
+            "domena_casu": "/".join(domena), "cas_s": round(time.time(), 3)}

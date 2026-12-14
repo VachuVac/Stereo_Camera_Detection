@@ -78,8 +78,10 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
   - [x] Změřeno 2026-12-14 (LOG): `emitter_always_on` řeší viditelnost obou vzorů; posun po restartu náhodný, drift −0,064 ms/min, restart B ~6 s.
   - [x] **Metadata kamery A na notebooku** zaregistrována 2026-12-14: obě kamery `global_time`, posun nastaven restartem B na −0,5 ms za 6 s (LOG).
   - [x] `sync_kamer.py posun` a `drift` s hardwarovými časy (2026-12-14): posun ~0 = oba vzory i bez `always_on`, drift −0,115 ms/min, teplota v SDK nedostupná
-  - [ ] Nastavení posunu (restart B do pásma) přenést do snímacích skriptů a do budoucího živého zdroje teček
-  - [ ] `emitter_always_on` jako výchozí ve snímacích skriptech? Při posunu ~0 není nutný (+2 % teček, odolný proti driftu); teplotu projektoru D457 přes SDK nehlásí. Rozhodne uživatel.
+  - [x] Nastavení posunu do snímacích skriptů (2026-12-14): `capture_2cam.open_pair` → `nastav_posun` (`--sync-pasmo`, výchozí 0,2; `vyp`), posun u každého páru (`posun_ms`) i ve videu p5. Na kamerách zatím neověřeno.
+  - [ ] Po příštím měření `sync_kamer.py vzory <složka>`: kolik párů vidí jen jeden vzor (uživatel 2026-12-14: `always_on` vypnutý, poznat z dat)
+  - [ ] Nastavení a hlídání posunu do živého zdroje teček pro lokalizátor (drift ~0,1 ms/min → znovu nastavit při |posun| > 2 ms)
+  - [x] `emitter_always_on`: uživatel 2026-12-14 – nechat vypnutý (skripty ho při spuštění nastaví na 0), dopad poznat z dat.
 - [ ] Vyříznutí betonu ve 3D podle desky a podlahy + fit převést do `tools/experimental/` (zatím jednorázový výpočet)
 - [ ] Fit stojícího bloku (`fit_stl.py` počítá s vodorovnou délkou)
 - [ ] **Porovnání uspořádání (uživatel 2026-12-11):** kamery vedle sebe / proti sobě v linii / do kříže, každé s blokem nastojato i naležato = 6 variant. Pro každou p1 (expozice × AB/A/B), v `--note` název varianty. Po každé změně kamer nová kalibrace p2 (otočení bloku ji nevyžaduje). Tečky jen na betonu: `tools/experimental/beton_tecky.py` (nastojato `--thickness 735`). Hotovo: vedle sebe naležato.

@@ -15,11 +15,15 @@ Rezimy na notebooku (kamery pripojene):
             umi i s emitter_always_on = 1; na zacatku navic par jen s emitorem A a jen s B (pocet vlastnich tecek)
   drift     jak se posun meni v case pri souvislem streamu (bez ukladani snimku)
   nastav    restartuje kameru B, dokud |posun| neni v zadanem pasmu, pak posun jeste chvili sleduje
-Rezim na serveru (kamery netreba):
+Rezimy na serveru (kamery netreba):
   vyhodnot  pocet tecek v levem IR kamery A a B pro kazdy par z rezimu posun, tabulka a graf podle posunu
+  vzory     pro libovolne mereni dvema kamerami (serie, video): posun kazdeho paru s emitory AB a pocet tecek,
+            kolik paru vidi oba vzory, jen castecne, nebo jen vlastni vzor. Hranice podle posunu z mereni
+            2026-12-14 (captures/20261214_162135_sync_posun): |posun| <= 3 ms oba vzory, 3-11 ms castecne,
+            > 11 ms jen vlastni. Posun je spolehlivy jen s hardwarovymi casy obou kamer (sensor_timestamp).
 
-Vystup: captures/<cas>_sync_<rezim>/ (meta.json, u rezimu posun i snimky), vyhodnot zapise
-<slozka>/results/sync_posun.json a vystupy/<slozka>/sync_posun.png.
+Vystup: captures/<cas>_sync_<rezim>/ (meta.json, u rezimu posun i snimky), vyhodnot a vzory zapisou
+<slozka>/results/sync_posun.json / vzory.json a vystupy/<slozka>/sync_posun.png / vzory.png.
 
 Spusteni:
   python tools/sync_kamer.py info
@@ -27,6 +31,7 @@ Spusteni:
   python tools/sync_kamer.py drift --sekund 300
   python tools/sync_kamer.py nastav --pasmo 8,12
   python tools/sync_kamer.py vyhodnot captures/<cas>_sync_posun
+  python tools/sync_kamer.py vzory captures/<cas>_video_otaceni --krok 5
 
 Klavesy: zadne; Ctrl+C mereni prerusi, uz ulozene snimky a meta.json zustanou.
 """
@@ -40,9 +45,10 @@ import cv2
 import numpy as np
 import pyrealsense2 as rs
 
-from capture_2cam import Session, close_pair, grab, open_camera, open_pair, set_emitters, switch_emitters
-from common import (IR_FORMATS, ROOT, SETTLE_FRAMES, camera_info, enum_name, frame_metadata, new_capture_folder,
-                    read_options, set_option)
+from capture_2cam import Session, close_pair, grab, open_pair, set_emitters, switch_emitters
+from capture_2cam import restart_b as capture_restart_b
+from common import (IR_FORMATS, ROOT, SETTLE_FRAMES, camera_info, enum_name, frame_metadata, posun_snimku,
+                    read_options, set_option, zmer_posun)
 
 SYNC_OPTIONS = ("inter_cam_sync_mode", "emitter_always_on", "emitter_on_off", "global_time_enabled",
                 "output_trigger_enabled", "frames_queue_size")
@@ -52,8 +58,10 @@ MIN_VYSKA_TECKY = 8  # jako dots3d --min-height
 
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("rezim", choices=("info", "posun", "drift", "nastav", "vyhodnot"))
-    p.add_argument("slozka", nargs="?", type=Path, help="jen pro vyhodnot: slozka z rezimu posun")
+    p.add_argument("rezim", choices=("info", "posun", "drift", "nastav", "vyhodnot", "vzory"))
+    p.add_argument("slozka", nargs="?", type=Path, help="vyhodnot, vzory: slozka mereni")
+    p.add_argument("--kazdy", type=int, default=1, help="vzory: kazdy k-ty par, vychozi: %(default)s")
+    p.add_argument("--workers", type=int, default=32, help="vzory: procesu na pocitani tecek, vychozi: %(default)s")
     p.add_argument("--serials", help="seriova cisla kamer A,B; vychozi: serazene podle cisla")
     p.add_argument("--format", choices=IR_FORMATS, default="y8", help="vychozi: %(default)s")
     p.add_argument("--width", type=int, default=1280)
@@ -75,30 +83,8 @@ def parse_args():
 
 # --- mereni posunu ----------------------------------------------------------------------------------------------
 
-def zabal(d, T):
-    """Rozdil casu do <-T/2, T/2)."""
-    return (np.asarray(d) + T / 2) % T - T / 2
-
-
-def zmer_posun(cams, fps, n=SNIMKU_POSUN):
-    """Posun B proti A z n snimku kazde kamery. Prumer pres kruh (posun je periodicky), rozptyl kolem nej."""
-    T = 1000.0 / fps
-    casy = [[], []]
-    domena = [None, None]
-    for _ in range(n):
-        for k, (cam, t) in enumerate(zip(cams, casy)):
-            fs = cam.pipe.wait_for_frames(5000)
-            t.append(fs.get_timestamp())
-            domena[k] = enum_name(fs.get_frame_timestamp_domain())
-    tA, tB = np.array(casy[0]), np.array(casy[1])
-    d = zabal(tB[:, None] - tA[None, :], T).ravel()
-    uhel = np.angle(np.mean(np.exp(2j * np.pi * d / T)))
-    posun = T * uhel / (2 * np.pi)
-    odchylky = zabal(zabal(tB - tA, T) - posun, T)
-    return {"posun_ms": round(float(posun), 3), "rozptyl_ms": round(float(np.std(odchylky)), 3),
-            "perioda_A_ms": round(float(np.median(np.diff(tA))), 4),
-            "perioda_B_ms": round(float(np.median(np.diff(tB))), 4),
-            "domena_casu": "/".join(domena), "cas_s": round(time.time(), 3)}
+def zmer(cams, fps, n=SNIMKU_POSUN):
+    return zmer_posun([c.pipe for c in cams], fps, n)
 
 
 def zapni_global_time(cams):
@@ -107,10 +93,8 @@ def zapni_global_time(cams):
 
 
 def restart_b(cams, args):
-    """Zastavi a znovu spusti stream kamery B (novy nahodny posun). Emitory AB, ustaleni."""
-    cams[1].pipe.stop()
-    cams[1] = open_camera(cams[1].dev, args)
-    zapni_global_time(cams[1:])
+    """Restart kamery B (novy posun), emitory AB, ustaleni."""
+    capture_restart_b(cams, args)
     set_emitters(cams, "AB", args.exposure, args)
     grab(cams, skip=SETTLE_FRAMES)
 
@@ -191,7 +175,7 @@ def rezim_info(cams, session, args):
             print("  teploty: kamera zadnou teplotni volbu nenabizi")
     session.meta["sync_info"] = info
     session.write()
-    vypis("\nPosun", zmer_posun(cams, args.fps))
+    vypis("\nPosun", zmer(cams, args.fps))
 
 
 def uloz_par(cams, session, state, **extra):
@@ -215,14 +199,14 @@ def rezim_posun(cams, session, args):
                 switch_emitters(cams, state, args.exposure, args)
                 uloz_par(cams, session, state, step="vlastni", restart=r)
         switch_emitters(cams, "AB", args.exposure, args)
-        m = zmer_posun(cams, args.fps)
+        m = zmer(cams, args.fps)
         vypis(f"restart {r:2d}", m)
         session.meta["sync"]["mereni"].append({"restart": r, "always_on": 0, **m})
         uloz_par(cams, session, "AB", step="posun", restart=r, always_on=0, **m)
         if umi_always:
             always_on(cams, 1)
             grab(cams, skip=SETTLE_FRAMES)
-            m = zmer_posun(cams, args.fps, n=30)
+            m = zmer(cams, args.fps, n=30)
             session.meta["sync"]["mereni"].append({"restart": r, "always_on": 1, **m})
             uloz_par(cams, session, "AB", step="posun", restart=r, always_on=1, **m)
             always_on(cams, 0)
@@ -238,7 +222,7 @@ def rezim_drift(cams, session, args):
     mereni = session.meta.setdefault("drift", [])
     start = time.monotonic()
     while time.monotonic() - start < args.sekund:
-        m = zmer_posun(cams, args.fps, n=30)
+        m = zmer(cams, args.fps, n=30)
         m["od_startu_s"] = round(time.monotonic() - start, 2)
         mereni.append(m)
         session.write()
@@ -266,7 +250,7 @@ def rezim_nastav(cams, session, args):
     for k in range(args.max_pokusu):
         if k:
             restart_b(cams, args)
-        m = zmer_posun(cams, args.fps, n=30)
+        m = zmer(cams, args.fps, n=30)
         pokusy.append({"pokus": k, **m})
         session.write()
         vypis(f"pokus {k:2d}", m)
@@ -282,7 +266,7 @@ def rezim_nastav(cams, session, args):
         konec = time.monotonic() + args.krok
         while time.monotonic() < konec:
             grab(cams)
-        m = zmer_posun(cams, args.fps, n=30)
+        m = zmer(cams, args.fps, n=30)
         sledovani.append(m)
         vypis("  potom", m)
     session.write()
@@ -307,7 +291,7 @@ def rezim_vyhodnot(folder):
         tB = f["cameras"][serial["B"]]["ir1"]["timestamp_ms"]
         radky.append({"index": f["index"], "step": f.get("step"), "emitory": f["emitters"],
                       "restart": f.get("restart"), "always_on": f.get("always_on", 0),
-                      "posun_ms": f.get("posun_ms", round(float(zabal(tB - tA, T)), 3)),
+                      "posun_ms": f.get("posun_ms", posun_snimku(tA, tB, 1000.0 / T)),
                       "tecek_A": pocty["A"], "tecek_B": pocty["B"]})
     print(f"{'par':>4} {'krok':8} {'emit':4} {'rest':>4} {'alw':>3} {'posun ms':>9} {'tecek A':>8} {'tecek B':>8}")
     for r in radky:
@@ -339,18 +323,108 @@ def rezim_vyhodnot(folder):
     print(f"\n{folder / 'results' / 'sync_posun.json'}\n{out / 'sync_posun.png'}")
 
 
+HRANICE_VZORU_MS = (3.0, 11.0)  # z captures/20261214_162135_sync_posun
+
+
+def trida_vzoru(posun):
+    a = abs(posun)
+    return "oba" if a <= HRANICE_VZORU_MS[0] else ("castecne" if a <= HRANICE_VZORU_MS[1] else "jen_vlastni")
+
+
+def pocet_tecek(cesta):
+    from dots3d import detect_dots
+    img = cv2.imread(str(cesta), cv2.IMREAD_UNCHANGED)
+    if img.dtype != np.uint8:
+        img = (img >> 8).astype(np.uint8)
+    return len(detect_dots(img, MIN_VYSKA_TECKY)[0])
+
+
+def hardwarove_casy(meta, serial):
+    """True, kdyz maji obe kamery hardwarove casy: podle nastaveni posunu pri snimani (meta.sync), jinak podle
+    metadat prvniho snimku, ktery je ma (video uklada metadata jen u jasnych paru)."""
+    if meta.get("sync", {}).get("domena_casu"):
+        return meta["sync"]["domena_casu"] == "global_time/global_time"
+    for f in meta["frames"]:
+        md = [f["cameras"][serial[r]]["ir1"].get("metadata") for r in "AB"]
+        if all(m is not None for m in md):
+            return all("sensor_timestamp" in m for m in md)
+    return False
+
+
+def rezim_vzory(folder, kazdy, workers):
+    from concurrent.futures import ProcessPoolExecutor
+    meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
+    serial = {v["role"]: s for s, v in meta["cameras"].items()}
+    fps = next(iter(meta["cameras"].values()))["fps"]
+    snimky = [f for f in meta["frames"] if f["emitters"] == "AB" and not f.get("always_on")][::kazdy]
+    hw = hardwarove_casy(meta, serial)
+    if not hw:
+        print("POZOR: kamera bez hardwarovych casu (chybi sensor_timestamp v metadatech), posun je posunuty "
+              "o zpozdeni prenosu (LOG 2026-12-14); tridy podle posunu neplati (trida 'nezname'), "
+              "rozhoduje pocet tecek.")
+    cesty = [folder / f"{serial[r]}_ir1_{f['index']:03d}.png" for f in snimky for r in "AB"]
+    with ProcessPoolExecutor(workers) as pool:
+        pocty = list(pool.map(pocet_tecek, cesty, chunksize=4))
+    radky = []
+    for k, f in enumerate(snimky):
+        tA = f["cameras"][serial["A"]]["ir1"]["timestamp_ms"]
+        tB = f["cameras"][serial["B"]]["ir1"]["timestamp_ms"]
+        p = f.get("posun_ms", posun_snimku(tA, tB, fps))
+        radky.append({"index": f["index"], "step": f.get("step"), "posun_ms": p,
+                      "trida": trida_vzoru(p) if hw else "nezname",
+                      "tecek_A": pocty[2 * k], "tecek_B": pocty[2 * k + 1]})
+    souhrn = {t: sum(r["trida"] == t for r in radky) for t in ("oba", "castecne", "jen_vlastni", "nezname")}
+    for t, n in souhrn.items():
+        sel = [r for r in radky if r["trida"] == t]
+        tec = (f", tecek A median {np.median([r['tecek_A'] for r in sel]):.0f}, "
+               f"B {np.median([r['tecek_B'] for r in sel]):.0f}") if sel else ""
+        print(f"{t:12s} {n:5d} paru ({100 * n / len(radky):5.1f} %){tec}")
+    posuny = np.array([r["posun_ms"] for r in radky])
+    print(f"Posun: {posuny.min():+.2f} .. {posuny.max():+.2f} ms, paru {len(radky)}, hardwarove casy: {hw}")
+    vysledek = {"slozka": folder.name, "kazdy": kazdy, "hardwarove_casy": hw, "hranice_ms": HRANICE_VZORU_MS,
+                "souhrn": souhrn, "pary": radky}
+    (folder / "results").mkdir(exist_ok=True)
+    (folder / "results" / "vzory.json").write_text(json.dumps(vysledek, indent=2), encoding="utf-8")
+    out = ROOT / "vystupy" / folder.name
+    out.mkdir(parents=True, exist_ok=True)
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    fig, (a1, a2) = plt.subplots(2, 1, figsize=(10, 6), sharex=True)
+    x = [r["index"] for r in radky]
+    a1.plot(x, posuny, ".", ms=3)
+    for h in HRANICE_VZORU_MS:
+        a1.axhspan(-h, h, color="green", alpha=0.08)
+    a1.set_ylabel("posun B - A [ms]")
+    a1.grid(alpha=0.3)
+    a2.plot(x, [r["tecek_A"] for r in radky], ".", ms=3, label="kamera A")
+    a2.plot(x, [r["tecek_B"] for r in radky], ".", ms=3, label="kamera B")
+    a2.set_ylabel("tecek v levem IR")
+    a2.set_xlabel("index paru")
+    a2.legend()
+    a2.grid(alpha=0.3)
+    fig.suptitle(f"{folder.name}: " + ", ".join(f"{t} {n}" for t, n in souhrn.items() if n) + f" (hw casy: {hw})")
+    fig.tight_layout()
+    fig.savefig(out / "vzory.png", dpi=120)
+    print(f"{folder / 'results' / 'vzory.json'}\n{out / 'vzory.png'}")
+
+
 def main():
     args = parse_args()
-    if args.rezim == "vyhodnot":
+    if args.rezim in ("vyhodnot", "vzory"):
         if not args.slozka:
-            print("vyhodnot potrebuje slozku z rezimu posun", file=sys.stderr)
+            print(f"{args.rezim} potrebuje slozku mereni", file=sys.stderr)
             return 1
-        rezim_vyhodnot(args.slozka)
+        if args.rezim == "vyhodnot":
+            rezim_vyhodnot(args.slozka)
+        else:
+            rezim_vzory(args.slozka, args.kazdy, args.workers)
         return 0
     if args.exposure > 1e6 / args.fps:
         print(f"Expozice {args.exposure} us je na {args.fps} FPS moc dlouha.", file=sys.stderr)
         return 1
     args.test = f"sync_{args.rezim}"
+    args.sync_pasmo = "vyp"  # tady se posun meri a nastavuje rucne, open_pair ho nema menit
     try:
         cams = open_pair(args)
     except RuntimeError as e:
