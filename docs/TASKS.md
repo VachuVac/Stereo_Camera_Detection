@@ -78,7 +78,7 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
   - [x] Změřeno 2026-12-14 (LOG): `emitter_always_on` řeší viditelnost obou vzorů; posun po restartu náhodný, drift −0,064 ms/min, restart B ~6 s.
   - [x] **Metadata kamery A na notebooku** zaregistrována 2026-12-14: obě kamery `global_time`, posun nastaven restartem B na −0,5 ms za 6 s (LOG).
   - [x] `sync_kamer.py posun` a `drift` s hardwarovými časy (2026-12-14): posun ~0 = oba vzory i bez `always_on`, drift −0,115 ms/min, teplota v SDK nedostupná
-  - [x] Nastavení posunu do snímacích skriptů (2026-12-14): `capture_2cam.open_pair` → `nastav_posun` (`--sync-pasmo`, výchozí 0,2; `vyp`), posun u každého páru (`posun_ms`) i ve videu p5. Na kamerách zatím neověřeno.
+  - [x] Nastavení posunu do snímacích skriptů (2026-12-14): `capture_2cam.open_pair` → `nastav_posun` (`--sync-pasmo`, výchozí 0,2; `vyp`), posun u každého páru (`posun_ms`) i ve videu p5. Ověřeno 2026-12-14 (`captures/20261214_164747_sync_overeni`: 6 pokusů / 19 s, posun +1,0 ms, 30/30 párů oba vzory).
   - [ ] Po příštím měření `sync_kamer.py vzory <složka>`: kolik párů vidí jen jeden vzor (uživatel 2026-12-14: `always_on` vypnutý, poznat z dat)
   - [ ] Nastavení a hlídání posunu do živého zdroje teček pro lokalizátor (drift ~0,1 ms/min → znovu nastavit při |posun| > 2 ms)
   - [x] `emitter_always_on`: uživatel 2026-12-14 – nechat vypnutý (skripty ho při spuštění nastaví na 0), dopad poznat z dat.

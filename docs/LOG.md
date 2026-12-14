@@ -17,6 +17,16 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-14 – Synchronizace kamer – ověření nastavení posunu v `capture_2cam.py`
+- Sestava: stejná (blok na stoličce), `python tools/capture_2cam.py --test sync_overeni --emitters AB -n 30`, 12 ms, gain 16, 360 mW, `emitter_always_on` = 0.
+- Data: `captures/20261214_164747_sync_overeni`; vyhodnocení `results/vzory.json`, graf `vystupy/20261214_164747_sync_overeni/vzory.png`.
+- Očekávání: posun v pásmu 0–2 ms, všech 30 párů „oba vzory“, tečky ~7900 (A) a ~8300 (B).
+- Výsledek: nastavení 6 pokusů, 19,3 s (posuny −9,2, +11,8, +10,3, +4,3, −6,4, **+1,13 ms**), obě kamery `global_time`. Posun párů +0,99 až +1,08 ms. **30 z 30 párů vidí oba vzory**, tečky A 7928–8091 (medián 7997), B 8309–8468 (medián 8382).
+- Hodnocení: **splněno**, nastavení posunu ve snímacích skriptech funguje na kamerách; bez `always_on` stejný počet teček jako při synchronizaci v testu.
+- Další krok: u dalších měření (hlavně delších videí) sledovat `vzory`, a nastavení a hlídání posunu do živého zdroje teček.
+
+---
+
 ## 2026-12-14 – Synchronizace kamer – nastavení posunu ve snímacích skriptech
 - Rozhodnutí uživatele: `emitter_always_on` vypnutý, kolik snímků vidí jen jeden vzor poznat z dat; hardwarová synchronizace dál jen připomínka (PLAN oddíl 8).
 - Kód: měření posunu v `tools/common.py` (`zmer_posun`, `posun_snimku`); `capture_2cam.open_pair` po spuštění volá `nastav_posun` (restart B, dokud |posun| není v `--sync-pasmo`, výchozí 0–2 ms, nejvýš 20 pokusů; při neúspěchu jen varuje), nastaví `global_time_enabled` = 1 a `emitter_always_on` = 0. Výsledek nastavení v `meta.json` (`sync`), posun každého uloženého páru (`posun_ms`), i ve videu p5. Platí pro p1–p5 i `capture_2cam.py`.
