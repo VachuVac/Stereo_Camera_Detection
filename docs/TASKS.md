@@ -92,9 +92,10 @@ Pojmy v [CONTEXT.md](../CONTEXT.md). Rozhodnutí v PLAN.md oddíl 8 (2026-12-14)
 - [x] Povodí konvergence fitu (úkol 01, LOG.md 2026-12-14): jeden start ≥ 95 % do 30 mm a 5° (podél délky 50 mm); více startů vybírat podle počtu bodů do 5 mm
 - [x] Nesrovnalost pro uživatele: fit bez desky z jednoho páru je od reference série při −60° až 1,40° i z ideálního startu; tolerance 1° proti referenci série je tam nedosažitelná. Rozhodnout, zda reference = průměr párů, nebo tolerance větší → **Rozhodnuto (uživatel 2026-12-14, PLAN oddíl 8):** na sérii se úspěch počítá proti fitu bez desky ze startu v referenci, rozdíl od reference série se vypisuje vedle.
 - [x] Detekce na 13 polohách série (úkol 02, LOG.md 2026-12-14): 130 z 130 párů do 5 mm / 1° od fitu bez desky, žádná falešná poloha, 2–7 s na detekci (1 jádro). Pevné parametry `DET` v nástroji; falešné polohy na kulatém stole vyřadila až kontrola rozporu (body vedle horní plochy, před a za modelem)
-- [ ] Baseline: sledování a přehrání videa z 2026-12-11 (úkol 03), „blok tu není“ (úkol 04); deska ChArUco zakázaná
+- [ ] Baseline: sledování a přehrání videa z 2026-12-11 (úkol 03), „blok tu není“ (úkol 04, hotovo); deska ChArUco zakázaná
 - [ ] Vyhodnocení proti dosavadnímu fitu: do 5 mm a 1° (modulo 180°), cíl ≥ 99 % snímků, žádná falešná poloha; čas na snímek jen informativně
-- [ ] Ověřit „blok tu není“ na snímcích z 2026-12-11 bez bloku (pokud jsou)
+- [x] Ověřit „blok tu není“ (úkol 04, LOG.md 2026-12-14): snímky bez bloku se stejnou polohou kamer nejsou, body bloku uměle odebrané → 0 falešných poloh z 364 (série 130 + video 52, dvě šíře odebrání). Rezerva kontroly rozporu proti stolu 84 vs. práh 65
+- [ ] Nesrovnalost pro uživatele (úkol 04): při částečně odebraném bloku (jen horní plocha, chybějící boky nebo část délky) vrací detekce polohu posunutou o 5–20 mm, u chybějící části délky až 75 mm. Navrženo: kontrola určenosti polohy před vrácením výsledku a test na skutečně zakrytém bloku
 - [ ] Spustit na živých kamerách na notebooku (až uživatel řekne, že jsme ready)
 
 ## Připomínat uživateli (až bude detekce z obou kamer spolehlivá)
