@@ -38,7 +38,7 @@ import cv2
 import numpy as np
 
 import okamziky
-from common import ROOT, SYNC_PASMO_MS, geometrie_kamer, posun_snimku
+from common import ROOT, geometrie_kamer, posun_snimku
 from dots3d import tecky_z_paru
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "experimental"))
@@ -205,7 +205,8 @@ def soucasny_par(kamery, fps):
 def beh(kamery, lokalizator, zapis, geo, fps, pasmo, max_okamziku=0, max_s=0.0, nahled=None, tisk=print,
         hodiny=time.monotonic):
     """Zivy beh: posledni soucasny par -> 3D tecky A a B (tecky_z_paru) -> lokalizator -> zapis okamziku (hned na
-    disk pres ZapisBehu) -> nahled. Posun kamer mimo pasmo (min, max) ms jen varuje a zapise. Konec: nahled vrati
+    disk pres ZapisBehu) -> nahled. Posun kamer mimo pasmo (min, max) ms jen varuje a zapise; pasmo None = posun
+    se nenastavoval (--sync-pasmo vyp), nic se neoznacuje a souhrn ma posun_mimo_pasmo None. Konec: nahled vrati
     "konec" (klavesa), max_okamziku, max_s, Ctrl+C nebo vypadek streamu; souhrn jde vzdy do konec.json.
     geo = {"A": (K, zakladna mm), "B": ...}. nahled: objekt s __call__(a, b, v, radek, za_s) a pumpa() (obsluha
     okna behem vypoctu), obe vraci "konec" pro ukonceni. Vraci souhrn."""
@@ -242,7 +243,7 @@ def beh(kamery, lokalizator, zapis, geo, fps, pasmo, max_okamziku=0, max_s=0.0, 
             if abs(b.cas_ms - a.cas_ms) > 500.0 / fps:       # posun je zabaleny, tohle by v nem nebylo videt
                 extra["par_nesoucasny_ms"] = round(b.cas_ms - a.cas_ms, 3)
                 tisk(f"POZOR: par neni soucasny, B - A {b.cas_ms - a.cas_ms:+.1f} ms (okamzik {zapis.index})")
-            if not pasmo[0] <= abs(posun) <= pasmo[1]:
+            if pasmo is not None and not pasmo[0] <= abs(posun) <= pasmo[1]:
                 extra["posun_mimo_pasmo"] = True
                 if mimo % 30 == 0:
                     tisk(f"POZOR: posun kamer B-A {posun:+.2f} ms mimo pasmo {pasmo[0]:g}-{pasmo[1]:g} ms "
@@ -275,7 +276,7 @@ def beh(kamery, lokalizator, zapis, geo, fps, pasmo, max_okamziku=0, max_s=0.0, 
             vlakno.shutdown(wait=True)
         souhrn = {"duvod": duvod, "okamziku": zapis.index, "delka_s": round(hodiny() - start, 1),
                   "okamziku_za_s": round((len(casy) - 1) / max(casy[-1] - casy[0], 1e-6), 2) if len(casy) > 1
-                  else None, "druhy": druhy, "posun_mimo_pasmo": mimo}
+                  else None, "druhy": druhy, "posun_mimo_pasmo": None if pasmo is None else mimo}
         zapis.konec(souhrn)
     return dict(souhrn, okamziku=zapis.index)
 
@@ -355,8 +356,8 @@ def spust(kamery, meta, kalibrace, model_path, slozka, fps, pasmo, max_okamziku=
     meta = dict(meta, kalibrace={k: kalibrace[k] for k in ("R_B_do_A", "t_B_do_A_mm", "zdroj", "kamery", "kontroly")
                                  if k in kalibrace},
                 lokalizator={"model": (MODEL.parent / Path(model_path).name).as_posix(), "DET": DET, "SLED": SLED},
-                zivy_beh=dict(parametry or {}, pasmo_ms=list(pasmo), fps=fps, max_okamziku=max_okamziku,
-                              max_s=max_s))
+                zivy_beh=dict(parametry or {}, pasmo_ms=None if pasmo is None else list(pasmo), fps=fps,
+                              max_okamziku=max_okamziku, max_s=max_s))
     zapis = okamziky.ZapisBehu(slozka, meta)
     _, geo = geometrie_kamer(meta)
     lok = Lokalizator(model_path, kalibrace["R_B_do_A"], kalibrace["t_B_do_A_mm"])
@@ -395,24 +396,31 @@ def parse_args():
     return p.parse_args()
 
 
-def kamery_rs(args):
+def kamery_rs(args, serials):
     """Spustene kamery A a B (capture_2cam.open_pair: global_time, emitter_always_on = 0, nastaveni posunu),
-    emitory AB, nastaveni IR. Vraci (cams, [KameraRS A, B], meta kamer)."""
+    emitory AB, nastaveni IR. serials = "A,B" nebo None. args se nemeni (open_pair dostane kopii s formatem a
+    rozlisenim). Pri --sync-pasmo vyp se posun nenastavuje, jen jednou zmeri: meta.sync.nastaveno = false,
+    pasmo_ms = null. Vraci (cams, [KameraRS A, B], meta kamer)."""
     import pyrealsense2 as rs
     from capture_2cam import close_pair, grab, meta_kamer, open_pair, set_emitters
-    from common import IR_OPTIONS, SETTLE_FRAMES, read_options
-    args.format, args.width, args.height = "y8", 1280, 800
-    cams = open_pair(args)
+    from common import IR_OPTIONS, SETTLE_FRAMES, read_options, zmer_posun
+    nast = argparse.Namespace(**dict(vars(args), serials=serials, format="y8", width=1280, height=800))
+    cams = open_pair(nast)
     try:
-        set_emitters(cams, "AB", round(args.exposure * 1000), args)
+        set_emitters(cams, "AB", round(nast.exposure * 1000), nast)
         grab(cams, skip=SETTLE_FRAMES)
-        meta = {"test": f"live_{args.nazev}", "datetime": datetime.now().isoformat(timespec="seconds"),
-                "note": args.note, "pyrealsense2": rs.__version__, "cameras": meta_kamer(args, cams)}
+        meta = {"test": f"live_{nast.nazev}", "datetime": datetime.now().isoformat(timespec="seconds"),
+                "note": nast.note, "pyrealsense2": rs.__version__, "cameras": meta_kamer(nast, cams)}
         for cam in cams:
             meta["cameras"][cam.serial]["nastaveni"] = read_options(
                 cam.sensor, IR_OPTIONS + ("emitter_always_on", "global_time_enabled"))
         if getattr(cams[0], "sync", None):
-            meta["sync"] = cams[0].sync
+            meta["sync"] = dict(cams[0].sync, nastaveno=True)
+        else:                               # --sync-pasmo vyp: posun nahodny, jen zmereny (a domena casu)
+            m = zmer_posun([c.pipe for c in cams], nast.fps, n=30)
+            meta["sync"] = {"nastaveno": False, "pasmo_ms": None, "posun_ms": m["posun_ms"],
+                            "domena_casu": m["domena_casu"]}
+            print(f"Posun kamer se nenastavuje (--sync-pasmo vyp): B-A {m['posun_ms']:+.2f} ms, pasmo neplati")
     except BaseException:
         close_pair(cams)
         raise
@@ -421,7 +429,7 @@ def kamery_rs(args):
 
 def main():
     args = parse_args()
-    pasmo = SYNC_PASMO_MS if args.sync_pasmo == "vyp" else tuple(float(x) for x in args.sync_pasmo.split(","))
+    pasmo = None if args.sync_pasmo == "vyp" else tuple(float(x) for x in args.sync_pasmo.split(","))
     model_path = args.data / MODEL
     if not model_path.exists():
         print(f"Chybi model {model_path}: zkopiruj slozku test_object/ ze serveru (F:\\beton_snimani\\test_object)",
@@ -446,14 +454,15 @@ def main():
         slozka = args.data / "vystupy" / f"{datetime.now():%Y%m%d_%H%M%S}_live_sim_{args.nazev}"
     else:
         kamery_kal = kal.get("kamery") or {}
-        if args.serials is None and kamery_kal:
-            args.serials = ",".join(kamery_kal[r] for r in "AB")
-        elif kamery_kal and args.serials.split(",") != [kamery_kal[r] for r in "AB"]:
-            print(f"--serials {args.serials} nesouhlasi s kalibraci {kamery_kal}, zopakuj p2 nebo uprav --serials",
+        serials = args.serials
+        if serials is None and kamery_kal:
+            serials = ",".join(kamery_kal[r] for r in "AB")
+        elif kamery_kal and serials.split(",") != [kamery_kal[r] for r in "AB"]:
+            print(f"--serials {serials} nesouhlasi s kalibraci {kamery_kal}, zopakuj p2 nebo uprav --serials",
                   file=sys.stderr)
             return 1
         try:
-            cams, kamery, meta = kamery_rs(args)
+            cams, kamery, meta = kamery_rs(args, serials)
         except RuntimeError as e:
             print(e, file=sys.stderr)
             return 1
@@ -468,8 +477,10 @@ def main():
         if cams is not None:
             from capture_2cam import close_pair
             close_pair(cams)
+    mimo = ("pasmo posunu neplati (--sync-pasmo vyp)" if s["posun_mimo_pasmo"] is None else
+            f"posun mimo pasmo {s['posun_mimo_pasmo']}x")
     print(f"Konec ({s['duvod']}): {s['okamziku']} okamziku za {s['delka_s']} s, {s['okamziku_za_s']} okamziku/s, "
-          f"druhy {s['druhy']}, posun mimo pasmo {s['posun_mimo_pasmo']}x")
+          f"druhy {s['druhy']}, {mimo}")
     print(f"Ulozeno: {slozka}")
     print(f"Na serveru: python tools/experimental/prehrani.py captures/{slozka.name}")
     return 0

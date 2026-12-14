@@ -166,6 +166,18 @@ def test_beh_v_pasmu_bez_varovani(tmp_path):
     assert "posun_mimo_pasmo" not in next(okamziky.prehrani(tmp_path / "beh").okamziky()).zaznam
 
 
+def test_beh_bez_pasma_neoznacuje_posun_mimo_pasmo(tmp_path):
+    """--sync-pasmo vyp: posun se nenastavoval, pasmo neplati; okamziky se neoznacuji a nevaruje se."""
+    hodiny = Hodiny(1.0)
+    zapis = okamziky.ZapisBehu(tmp_path / "beh", meta_behu())
+    vypis = []
+    s = Z.beh(sim_par(hodiny, 15.0), PomalyLokalizator(hodiny), zapis, GEO, 30, None, max_okamziku=2,
+              tisk=vypis.append, hodiny=hodiny)
+    assert s["posun_mimo_pasmo"] is None and not any("POZOR" in r for r in vypis)
+    ok = list(okamziky.prehrani(tmp_path / "beh").okamziky())
+    assert all("posun_mimo_pasmo" not in o.zaznam and o.posun_ms == pytest.approx(15.0) for o in ok)
+
+
 def test_preruseny_beh_necha_ulozene_okamziky(tmp_path):
     hodiny = Hodiny(1.0)
     kamery = sim_par(hodiny, 1.0)

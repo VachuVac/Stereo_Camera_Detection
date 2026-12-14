@@ -86,3 +86,36 @@ def test_napodobeny_zivy_beh_se_prehraje_se_stejnymi_polohami(tmp_path):
     vystupy = list((tmp_path / "vystupy").iterdir())
     assert len(vystupy) == 1 and (vystupy[0] / "prehrani.json").exists()
     assert len(list((vystupy[0] / "obrazky").glob("okamzik_*.png"))) >= 3
+
+
+def zivy_beh_s_posuny(tmp_path, posuny, zivy_beh):
+    """Ulozeny zivy beh (ZapisBehu) s danymi posuny kamer B - A (ms) a radky prehrani pro souhrn_behu."""
+    import argparse
+
+    import okamziky
+    kam = {"role": "A", "fps": 30}
+    meta = {"test": "live_zkouska", "cameras": {"111": dict(kam), "222": dict(kam, role="B")},
+            "kalibrace": {"zdroj": "x", "R_B_do_A": np.eye(3).tolist(), "t_B_do_A_mm": [640.0, 0.0, 0.0]},
+            "sync": {"domena_casu": "global_time/global_time"}, "zivy_beh": zivy_beh}
+    zapis = okamziky.ZapisBehu(tmp_path / "beh", meta)
+    nic = {"nalezen": False, "druh": "detekce", "R": None, "t": None, "kvalita": {}}
+    img = np.zeros((4, 4), np.uint8)
+    for k, p in enumerate(posuny):
+        zapis.uloz({r: (img, img) for r in "AB"}, np.zeros((5, 3)), np.zeros((5, 3)),
+                   {"A": 1000.0 * k, "B": 1000.0 * k + p}, nic)
+    zdroj = okamziky.prehrani(tmp_path / "beh")
+    rows = [dict(nic, okamzik=o.index, cas_s=0.1, cas_ms=o.cas_ms, posun_ms=o.posun_ms,
+                 tecek={"A": len(o.a), "B": len(o.b)}) for o in zdroj.okamziky()]
+    return zdroj, rows, argparse.Namespace(stani="")
+
+
+def test_posun_mimo_pasmo_podle_pasma_ziveho_behu(tmp_path):
+    zdroj, rows, args = zivy_beh_s_posuny(tmp_path, [9.0, 10.0, 1.0], {"pasmo_ms": [8.0, 12.0]})
+    p = P.souhrn_behu(zdroj, rows, args)["posun_ms"]
+    assert p["pasmo"] == [8.0, 12.0] and p["mimo_pasmo"] == 1
+
+
+def test_posun_bez_pasma_kdyz_se_posun_nenastavoval(tmp_path):
+    zdroj, rows, args = zivy_beh_s_posuny(tmp_path, [9.0, 10.0], {"pasmo_ms": None})
+    p = P.souhrn_behu(zdroj, rows, args)["posun_ms"]
+    assert p["pasmo"] is None and p["mimo_pasmo"] is None

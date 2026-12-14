@@ -218,7 +218,7 @@ def prehraj(args):
                       "stani": args.stani, "detekce": DET, "sledovani": SLED, "tolerance_mm_st": [TOL_MM, TOL_ST],
                       "shoda_mm_st": [SHODA_MM, SHODA_ST]},
         "souhrn": souhrn, "okamziky": rows}, indent=0, default=okamziky._json), encoding="utf-8")
-    graf(rows, slozka.name, out / "prehrani.png")
+    graf(rows, slozka.name, out / "prehrani.png", souhrn["posun_ms"]["pasmo"])
     print(text)
     if not args.bez_obrazku:
         kresli(data, zdroj, ok, rows, vyber(rows), out / "obrazky", args.workers)
@@ -255,8 +255,17 @@ def useky(rows, druh):
     return out
 
 
-def souhrn_behu(zdroj, rows, args):
+def pasmo_behu(meta):
+    """Pasmo |posunu| kamer (min, max) ms, se kterym zivy beh pracoval (meta.zivy_beh.pasmo_ms); None, kdyz se
+    posun pri behu nenastavoval (--sync-pasmo vyp). Bez zaznamu (video z 2026-12-11) vychozi SYNC_PASMO_MS."""
     from common import SYNC_PASMO_MS
+    zb = meta.get("zivy_beh")
+    if zb is not None and "pasmo_ms" in zb:
+        return None if zb["pasmo_ms"] is None else [float(x) for x in zb["pasmo_ms"]]
+    return list(SYNC_PASMO_MS)
+
+
+def souhrn_behu(zdroj, rows, args):
     from sync_kamer import trida_vzoru
     n = len(rows)
     found = [r for r in rows if r["nalezen"]]
@@ -305,9 +314,11 @@ def souhrn_behu(zdroj, rows, args):
         s["okamziku_za_s"] = round(float((n - 1) / max(s["delka_behu_s"], 1e-3)), 2)
     p = np.array([r["posun_ms"] for r in rows])
     hw = hardwarove_casy(zdroj.meta)
+    pasmo = pasmo_behu(zdroj.meta)
     s["posun_ms"] = {"min": float(p.min()), "max": float(p.max()), "median": float(np.median(p)),
-                     "mimo_pasmo": int(((np.abs(p) < SYNC_PASMO_MS[0]) | (np.abs(p) > SYNC_PASMO_MS[1])).sum()),
-                     "pasmo": list(SYNC_PASMO_MS), "hardwarove_casy": hw}
+                     "mimo_pasmo": None if pasmo is None else
+                     int(((np.abs(p) < pasmo[0]) | (np.abs(p) > pasmo[1])).sum()),
+                     "pasmo": pasmo, "hardwarove_casy": hw}
     tridy = [trida_vzoru(x) if hw else "nezname" for x in p]
     s["vzory"] = {t: tridy.count(t) for t in ("oba", "castecne", "jen_vlastni", "nezname")}
     s["tecek"] = {role: {"min": int(min(r["tecek"][role] for r in rows)),
@@ -362,14 +373,16 @@ def zprava(slozka, zdroj, rows, s, args):
     if "okamziku_za_s" in s:
         L.append(f"- Delka behu {s['delka_behu_s']} s, {s['okamziku_za_s']} okamziku za sekundu.")
     p = s["posun_ms"]
-    L.append(f"- Posun kamer B - A: {p['min']:+.2f} .. {p['max']:+.2f} ms (median {p['median']:+.2f}), mimo pasmo "
-             f"{p['pasmo']} ms: {p['mimo_pasmo']}; hardwarove casy: {p['hardwarove_casy']}. Vzory projektoru podle "
+    mimo = (f"mimo pasmo {p['pasmo']} ms: {p['mimo_pasmo']}" if p["pasmo"] is not None else
+            "posun se pri behu nenastavoval (--sync-pasmo vyp), pasmo neplati")
+    L.append(f"- Posun kamer B - A: {p['min']:+.2f} .. {p['max']:+.2f} ms (median {p['median']:+.2f}), {mimo}; "
+             f"hardwarove casy: {p['hardwarove_casy']}. Vzory projektoru podle "
              f"posunu: {s['vzory']}. Tecek A min {s['tecek']['A']['min']} median {s['tecek']['A']['median']:.0f}, B min "
              f"{s['tecek']['B']['min']} median {s['tecek']['B']['median']:.0f}.")
     return "\n".join(L) + "\n"
 
 
-def graf(rows, nazev, path):
+def graf(rows, nazev, path, pasmo=None):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -389,7 +402,9 @@ def graf(rows, nazev, path):
     ax[2].set(yticks=[0, 1, 2], yticklabels=["blok tu neni", "sledovani", "detekce"])
     ax[2].grid(alpha=0.3)
     ax[3].plot(k, [r["posun_ms"] for r in rows], ".", ms=2)
-    ax[3].axhspan(-2, 2, color="green", alpha=0.08)
+    if pasmo is not None:                               # povolene |posun|: dva pruhy (min..max)
+        for z in (-1, 1):
+            ax[3].axhspan(z * pasmo[0], z * pasmo[1], color="green", alpha=0.08)
     ax[3].set(ylabel="posun B - A [ms]")
     ax[3].grid(alpha=0.3)
     ax3 = ax[3].twinx()
