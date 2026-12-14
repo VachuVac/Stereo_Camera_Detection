@@ -29,6 +29,7 @@ Spusteni:
   python tools/experimental/prehrani.py F:/beton_snimani/captures/20261211_170505_video_otaceni
   python tools/experimental/prehrani.py F:/beton_snimani/captures/20261211_170505_video_otaceni --snimku 30 --bez-obrazku
   python tools/experimental/prehrani.py F:/beton_snimani/captures/<cas>_live_stoji --stani 0:
+  python tools/experimental/prehrani.py F:/beton_snimani/captures/<cas>_live_ruka --video
 """
 import argparse
 import json
@@ -217,8 +218,10 @@ def prehraj(args):
         "souhrn": souhrn, "okamziky": rows}, indent=0, default=okamziky._json), encoding="utf-8")
     graf(rows, slozka.name, out / "prehrani.png", souhrn["posun_ms"]["pasmo"])
     print(text)
-    if not args.bez_obrazku:
-        kresli(data, zdroj, ok, rows, vyber(rows), out / "obrazky", args.workers)
+    if not args.bez_obrazku or args.video:
+        kresli(data, zdroj, ok, rows, range(n) if args.video else vyber(rows), out / "obrazky", args.workers)
+    if args.video:
+        video(out / "obrazky", ok, out / f"{slozka.name}.mp4")
     print(f"vystup: {out}")
     return souhrn
 
@@ -463,6 +466,25 @@ def kresli(data, zdroj, ok, rows, okamziky_k, out, workers):
             print(f"obrazek {path}", flush=True)
 
 
+def video(slozka_obrazku, ok, cesta, fps=10):
+    """Video z obrazku vsech okamziku v realnem case: kazdy okamzik je videt az do casu dalsiho (cas kamery A),
+    posledni 2 s. Snimkovani videa fps."""
+    import cv2
+    casy = [o.cas_ms["A"] / 1000.0 for o in ok]
+    trvani = [max(b - a, 1.0 / fps) for a, b in zip(casy, casy[1:])] + [2.0]
+    zapis, opakovani = None, 0.0
+    for k, dt in enumerate(trvani):
+        img = cv2.imread(str(slozka_obrazku / f"okamzik_{k:04d}.png"))
+        if zapis is None:
+            zapis = cv2.VideoWriter(str(cesta), cv2.VideoWriter_fourcc(*"mp4v"), fps, (img.shape[1], img.shape[0]))
+        opakovani += dt * fps
+        for _ in range(int(opakovani)):
+            zapis.write(img)
+        opakovani -= int(opakovani)
+    zapis.release()
+    print(f"video {cesta} ({sum(trvani):.1f} s)", flush=True)
+
+
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("slozka", type=Path, help="slozka behu v captures/ (zivy beh nebo video z 2026-12-11)")
@@ -476,6 +498,8 @@ def parse_args():
     p.add_argument("--porovnej", type=Path, default=None,
                    help="video.json z detekce_live.py video: porovnat polohy po okamzicich s drivejsim prehranim")
     p.add_argument("--bez-obrazku", action="store_true", help="jen cisla, bez obrazku")
+    p.add_argument("--video", action="store_true",
+                   help="obrazky vsech okamziku a video <slozka behu>.mp4 v realnem case (okamzik drzi do dalsiho)")
     p.add_argument("--workers", type=int, default=60, help="vychozi: %(default)s")
     return p.parse_args()
 
