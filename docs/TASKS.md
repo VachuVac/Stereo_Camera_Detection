@@ -76,7 +76,9 @@ Jedna D457 stačí: levý a pravý IR snímač mají továrně známou kalibraci
 - [ ] Podélná chyba polohy bloku ±2,7 mm podle strany natočení: ověřit měřítko hloubky (deska v několika vzdálenostech, metrem změřená délka)
 - [ ] Synchronizace projektorů / kamer: druhý vzor je vidět jen při vhodném časovém posunu kamer; hlídat posun při snímání nebo kamery synchronizovat (LOG.md 2026-12-11). **Teď softwarově (uživatel 2026-12-14):** `tools/sync_kamer.py` – změřit posun A–B, jeho drift, viditelnost druhého vzoru podle posunu a s `emitter_always_on`, a nastavení posunu restartem kamery B. Pro živý obraz jde i o současnost snímků: při pohybu na pásu (0,5 m/s) dělá 16 ms rozdílu 8 mm.
   - [x] Změřeno 2026-12-14 (LOG): `emitter_always_on` řeší viditelnost obou vzorů; posun po restartu náhodný, drift −0,064 ms/min, restart B ~6 s.
-  - [ ] **Metadata kamery A na notebooku** (`realsense_metadata_win10.ps1`, admin): bez nich má A čas příchodu do PC, ne expozice; pak znovu `sync_kamer.py info` a `nastav --pasmo 0,2` a ověřit skutečnou současnost.
+  - [x] **Metadata kamery A na notebooku** zaregistrována 2026-12-14: obě kamery `global_time`, posun nastaven restartem B na −0,5 ms za 6 s (LOG).
+  - [ ] `sync_kamer.py posun -n 12` a `drift` znovu s hardwarovými časy (potvrdit posun ~0 = oba vzory i bez `always_on`)
+  - [ ] Nastavení posunu (restart B do pásma) přenést do snímacích skriptů a do budoucího živého zdroje teček
   - [ ] `emitter_always_on` jako výchozí ve snímacích skriptech (`capture_2cam.py` a pipeline), sledovat teplotu projektoru; rozhodne uživatel.
 - [ ] Vyříznutí betonu ve 3D podle desky a podlahy + fit převést do `tools/experimental/` (zatím jednorázový výpočet)
 - [ ] Fit stojícího bloku (`fit_stl.py` počítá s vodorovnou délkou)

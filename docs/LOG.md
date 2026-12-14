@@ -17,6 +17,16 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-14 – Synchronizace kamer – metadata kamery A zapnutá, posun nastaven na −0,5 ms
+- Sestava: stejná jako předchozí záznam; na notebooku zaregistrována metadata (`realsense_metadata_win10.ps1 -op install_all`, kamery znovu připojené).
+- Data: `captures/20261214_161555_sync_info`, `captures/20261214_161741_sync_nastav`.
+- Očekávání: A má `global_time` a `sensor_timestamp`; posun se dá restartem B dostat do 0–2 ms.
+- Výsledek: **obě kamery `global_time`** a plná metadata. Rozptyl posunu klesl z 0,2–3 ms na **0,00–0,07 ms**. `nastav --pasmo 0,2`: 2 pokusy, 6,4 s, posun −0,45 ms; dalších 30 s −0,48 až −0,63 ms (drift ~−0,3 ms/min v tomto krátkém úseku, dřívější 5min měření −0,06 ms/min).
+- Hodnocení: **splněno – snímky A a B jsou softwarově nastavitelné na současnost do ~0,5 ms** (pás 0,5 m/s → 0,25 mm). Zatím neověřeno, že při skutečném posunu ~0 jsou bez `emitter_always_on` vidět oba vzory (odhad ~16 ms z předchozího záznamu potvrdí `posun` s hardwarovými časy).
+- Další krok: `sync_kamer.py posun -n 12` s hardwarovými časy (potvrdit vztah posun – viditelnost vzorů, a drift `drift` znovu); pak nastavení posunu a `emitter_always_on` přenést do snímacích skriptů (sdílená funkce v `tools/common.py`).
+
+---
+
 ## 2026-12-14 – Synchronizace kamer softwarově – posun A–B, drift, `emitter_always_on`
 - Sestava: jako 2026-12-11 (blok na stoličce, kamery A …751 a B …764 vedle sebe), notebook, IR Y8 1280×800 30 FPS, 12 ms, gain 16, 360 mW, `tools/sync_kamer.py`.
 - Data: `captures/20261214_130245_sync_info`, `captures/20261214_130313_sync_posun` (12 restartů B, páry AB bez a s `emitter_always_on`, vlastní vzor A a B), `captures/20261214_130707_sync_drift` (5 min), `captures/20261214_131235_sync_nastav` (pásmo 0–2 ms). Vyhodnocení: `captures/20261214_130313_sync_posun/results/sync_posun.json`, graf `vystupy/20261214_130313_sync_posun/sync_posun.png`.
