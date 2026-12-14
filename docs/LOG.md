@@ -17,6 +17,32 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-14 – Detekce v živém obraze – povodí konvergence fitu (úkol 01)
+- Data: série po 10° z 2026-12-11 `captures/20261211_163245_otaceni_0` … `captures/20261211_164202_otaceni_-60` (13 poloh, páry AB 1–10, 3D tečky z `results/tecky.npz`), reference `captures/20261211_163245_otaceni_0/results/otaceni.json` (`uhly`, průměr 10 fitů AB s deskou), model `test_object/mesh_v2026_osy.stl`.
+- Výstup: `vystupy/detekce_live/povodi/` (`povodi.md` tabulky, `povodi.json` všech 135 200 fitů a parametry, `povodi.png`). Příkaz: `python tools/experimental/detekce_live.py povodi --data F:/beton_snimani` (100 startů na polohu a úroveň, semínko 0, 60 procesů, 282 s; opakovaný běh dal stejná čísla).
+- Metoda: fit `otaceni_fit.fit_near` beze změny, bez desky ChArUco (`board=None`), přes lokalizátor (`Lokalizator.fit_od`). Start = reference posunutá 0–80 mm (po 10) v ose modelu nebo náhodným směrem a natočená 0–30° (po 5) kolem středu bloku náhodnou nebo svislou osou; náhodný pár AB. Úspěch: střed do 5 mm a natočení do 1° modulo 180°.
+- **Nesrovnalost – dvě reference:** fit bez desky z jednoho páru už ze startu přímo v referenci se od reference série liší až o 1,67 mm (10°) a **1,40° (−60°, `captures/20261211_164202_otaceni_-60`)**; při −60° jsou mimo 1° 2 z 10 párů. Proto se hlásí úspěch (b) proti „dosažitelné referenci“ (fit bez desky ze startu v referenci na stejném páru) a (a) proti referenci série. **Závěr o povodí je z (b)**, protože povodí je o konvergenci; (a) je pro −60° strop ~81 %, jinde se od (b) liší o ≤ 1,5 bodu.
+- Očekávání: povodí desítky mm a ~10–20°, podle mřížky startů v `search()` (posuny po 40 mm, natočení po 10°).
+- Výsledek, úspěšnost (b) ≥ 95 % (jeden start), (a) v závorce:
+
+  | porucha | hranice ≥ 95 % | další úroveň |
+  |---|---|---|
+  | posun podél délky | 50 mm (99,3 / 98,1 %) | 60 mm: 93,7 % |
+  | posun napříč | 30 mm (98,2 / 96,8 %) | 40 mm: 64,5 % |
+  | posun svisle | 30 mm (100 / 97,8 %) | 40 mm: 85,6 % |
+  | natočení náhodnou osou | 10° (97,0 / 95,2 %) | 15°: 80,8 % |
+  | natočení kolem svislé | 10° (100 / 98,4 %) | 15°: 91,2 % |
+  | posun náhodným směrem + natočení | 30 mm při ≤ 5°, 10 mm při 10° | 30 mm + 10°: 87,5 % |
+
+  Po polohách (posun ≤ 30 mm, natočení ≤ 5°): (b) 98,9–99,9 % ve všech 13 polohách, (a) stejně kromě −60° (81,0 %).
+- Výběr z více startů (simulace z týchž fitů, stejný pár, vybrán fit s nejvíc body do 5 mm): starty přesně 40 mm + 15°: k = 3 → 97,8 %, k = 5 → 99,5 %, k = 10 → 99,9 %; přesně 60 mm + 20°: k = 10 → 96,3 %; rovnoměrně do 80 mm a 30°: k = 5 → 99,0 %, k = 10 → 100 %. **Výběr podle podílu do 5 mm (`do5mm_pct`) s rostoucím k zhoršuje** (do 80 mm/30°: k = 20 → 93,0 %), protože falešné polohy na menší množině bodů mají vysoký podíl: 4 586 selhání má ≥ 85 % do 5 mm (medián 63 mm / 3,7° od správné polohy).
+- Kritérium ztráty z videa (< 100 bodů nebo < 70 % do 5 mm) zachytí jen 68 % selhaných fitů (30 126 z 44 562), u úspěšných dá falešnou ztrátu 24× z 90 638. Fit 0,12 s (medián, 1 jádro).
+- Hodnocení: splněno. **Požadavek na detekci pro jeden start: střed do 30 mm (podél délky do 50 mm) a natočení do 5°** (nebo do 10 mm při 10°). S více starty vybíranými podle počtu bodů do 5 mm stačí odhad do ~40 mm a ~15°.
+- Návrh pro detekci (úkol 02): z hlavní osy ~9 startů: natočení kolem svislé −10/0/+10° × posun napříč −25/0/+25 mm (podél délky stačí jeden start, povodí 50 mm, a jen jeden směr délky, protože obě souměrné polohy se počítají), výběr podle počtu bodů do 5 mm, ne podle `do5mm_pct`. „Blok tu není“ nestavět jen na `do5mm_pct`.
+- Další krok: úkol 02 (detekce na 13 polohách série).
+
+---
+
 ## 2026-12-14 – Rozhodnutí: reference = ruční anotace, hrany vyřazeny
 - Uživatel: poloha z hran v obraze není vizuálně přesná, vyřazuje se. Reference pro přesnost fitu je jen ruční anotace rohů. `anotace_hrany.py` odstraněn z repozitáře (zůstává v historii, commit 59da01b); jeho výstupy `vystupy/anotace/hrany*.json/png` jsou neplatné.
 - Fit (AB) − anotace, posun středu v osách bloku a natočení, data `vystupy/anotace/porovnani.json`:
