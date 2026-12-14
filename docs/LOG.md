@@ -17,6 +17,24 @@ Plán: [PLAN.md](PLAN.md). Nejnovější záznam nahoře.
 
 ---
 
+## 2026-12-14 – Kalibrace – srovnání všech kalibrací ChArUco (na žádost uživatele)
+- Data: přepočet kalibrace z 2026-12-11 16:02 (kamery ~938 mm) z jasných párů `captures/20261211_160316_otaceni_0` a `captures/20261211_160240_otaceni_0` (`tools/experimental/calib_pair.py`, 1 poloha desky) → `vystupy/20261214_214346_kalibrace_historie/`. Ostatní čísla z uložených `results/calib_pair*.json`.
+- Výsledek:
+
+  | Kalibrace | Kamery | Poloh desky | Reprojekce | Měřítko desky | Kontrola opakovatelnosti |
+  |---|---|---|---|---|---|
+  | 2026-12-03 kříž | proti sobě, 1471 mm, 177,9° | 1 | L 0,14–0,18 px, L+P 0,26–0,30 px | 1,0068 / 1,0082 (A / B) | – |
+  | 2026-12-03 rovina | proti sobě, 1465 mm, 175,7° | 2 | L+P 0,25–0,29 px | 1,007–1,009 | polohy desky ±1,2 mm, ±0,06° |
+  | 2026-12-11 16:02 | vedle sebe, 938,1 mm, 40,7° | 1 (2 snímky) | L+P 0,31–0,39 px | 1,0070–1,0086 | 2 snímky: 938,1 mm oba, t do 0,3 mm |
+  | 2026-12-11 16:32 (série) | vedle sebe, 641,7 mm, 41,03° | 5 | 0,327 px | 1,0077 (společný fit) | – |
+  | 2026-12-14 (p2) | vedle sebe, 640,5 mm, 41,01° | 11 | 0,309 px | 1,0058 (společný fit) | liché/sudé 0,25 mm, 0,068° |
+
+- Hodnocení: měřítko desky vychází 1,006–1,009 ve všech uspořádáních, u obou kamer a při vzdálenosti desky 800–1200 mm. Stálý faktor nezávislý na kameře a vzdálenosti ukazuje spíš na tisk desky (pole ~32,2 mm místo 32,0) než na hloubku kamer. Rozhodne změření 10 polí pravítkem (320 mm, nebo ~322 mm). Jen 2026-12-14 má dost poloh na kontrolu opakovatelnosti.
+- Další krok: uživatel změří desku.
+- Rozhodnutí uživatele:
+
+---
+
 ## 2026-12-14 – Živý běh – kalibrace p2 a čtyřdílný test u sestavy (úkol 04)
 - Sestava: kamery vedle sebe jako 2026-12-11, blok naležato na stoličce, emitory AB, IR Y8 1280 × 800, 30 FPS, 12 ms, gain 16, 360 mW, `emitter_always_on` 0. Nástroj `tools/zivy_beh.py`, model `mesh_v2026_osy.stl`, každá část ~60 s.
 - Data:
