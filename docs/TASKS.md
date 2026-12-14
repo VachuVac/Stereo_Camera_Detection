@@ -92,7 +92,9 @@ Pojmy v [CONTEXT.md](../CONTEXT.md). Rozhodnutí v PLAN.md oddíl 8 (2026-12-14)
 - [x] Povodí konvergence fitu (úkol 01, LOG.md 2026-12-14): jeden start ≥ 95 % do 30 mm a 5° (podél délky 50 mm); více startů vybírat podle počtu bodů do 5 mm
 - [x] Nesrovnalost pro uživatele: fit bez desky z jednoho páru je od reference série při −60° až 1,40° i z ideálního startu; tolerance 1° proti referenci série je tam nedosažitelná. Rozhodnout, zda reference = průměr párů, nebo tolerance větší → **Rozhodnuto (uživatel 2026-12-14, PLAN oddíl 8):** na sérii se úspěch počítá proti fitu bez desky ze startu v referenci, rozdíl od reference série se vypisuje vedle.
 - [x] Detekce na 13 polohách série (úkol 02, LOG.md 2026-12-14): 130 z 130 párů do 5 mm / 1° od fitu bez desky, žádná falešná poloha, 2–7 s na detekci (1 jádro). Pevné parametry `DET` v nástroji; falešné polohy na kulatém stole vyřadila až kontrola rozporu (body vedle horní plochy, před a za modelem)
-- [ ] Baseline: sledování a přehrání videa z 2026-12-11 (úkol 03), „blok tu není“ (úkol 04); deska ChArUco zakázaná
+- [x] Sledování a přehrání videa z 2026-12-11 (úkol 03, LOG.md 2026-12-14): proti dosavadnímu fitu 1027 z 1030 (99,7 %), proti fitu bez desky 1030 z 1030; jedna detekce (snímek 0), pak sledování bez ztráty; sledování 0,23 s na snímek (medián, 1 jádro), detekce 3,2 s. Parametry `SLED` v nástroji; ve sledování se nepočítají body před modelem (ruce)
+- [ ] Nesrovnalost pro uživatele: 3 snímky videa (176, 180, 288) jsou od dosavadního fitu 1,04–1,25°, ale od fitu bez desky ze startu v referenci ≤ 0,06°; špičky jsou v referenci (fit s deskou). Rozhodnout, zda na videu počítat úspěch proti fitu bez desky jako u série
+- [ ] Baseline: „blok tu není“ (úkol 04); deska ChArUco zakázaná. Cesta „ztráta sledování → detekce“ se na videu neověřila (blok vidět stále)
 - [ ] Vyhodnocení proti dosavadnímu fitu: do 5 mm a 1° (modulo 180°), cíl ≥ 99 % snímků, žádná falešná poloha; čas na snímek jen informativně
 - [ ] Ověřit „blok tu není“ na snímcích z 2026-12-11 bez bloku (pokud jsou)
 - [ ] Spustit na živých kamerách na notebooku (až uživatel řekne, že jsme ready)

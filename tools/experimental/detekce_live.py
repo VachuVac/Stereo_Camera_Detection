@@ -14,12 +14,21 @@ Rezimy:
           uspech do 5 mm a 1 st (modulo 180 st) od (b), vedle toho odchylka od (a). Tabulka serie.md/json
           a obrazky (obrys modelu z lokalizatoru pres IR obraz A a B) pro prvni par kazde polohy a pro kazdou
           falesnou polohu nebo nenalezeni (--bez-obrazku vypne).
+  video   Prehrani videa z 2026-12-11 (ticket 03): 1030 snimku v poradi do jednoho lokalizatoru (nevidi budouci
+          snimky, pamatuje si jen posledni polohu): prvni snimek a po ztrate detekce, jinak sledovani. Uspech do
+          5 mm a 1 st (modulo 180 st) od dosavadniho fitu videa (otaceni_video.json), vedle toho od (b). Navic
+          samostatna detekce na kazdem N-tem snimku (--detekce-krok). video.md/json/png a obrazky (zacatek, stred,
+          konec, nejhorsi snimky, detekce, falesne polohy, nenalezeni).
 
 Detekce (Lokalizator.detekce, parametry DET pevne a vypsane ve vystupu): podlaha RANSAC -> vrstvy rovnobezne
 s podlahou -> shluky ve vrstve velikosti horni plochy bloku -> hlavni osa -> 9 startu na kandidata (stoceni
 -10/0/+10 st x napric -25/0/+25 mm) -> fit -> od fitu s nejvic body do 5 mm prvni, ktery ma >= 150 takovych bodu
 a >= 70 % a malo bodu v rozporu s blokem (vedle horni plochy, pred modelem, za modelem) -> jinak "blok tu neni".
 Ze dvou soumernych poloh vraci tu, kde osa +y modelu miri vic doprava v obraze kamery A.
+
+Sledovani (Lokalizator.sledovani, parametry SLED): fit ze startu v posledni poloze, ze dvou soumernych poloh ta
+blizsi k posledni. Ztrata (< 100 bodu, < 70 % do 5 mm, nebo okoli + za modelem > 65; body pred modelem se
+nepocitaji kvuli rukam na bloku) -> detekce na tomtez snimku.
 
 Data se ctou z --data (koren s captures/ a test_object/), jen z mezipameti 3D tecek results/tecky.npz;
 surova data se nemeni. Vystup: <data>/vystupy/detekce_live/<rezim>/.
@@ -29,6 +38,8 @@ Spusteni:
   python tools/experimental/detekce_live.py povodi --data F:/beton_snimani --starty 5 --workers 16   (rychla zkouska)
   python tools/experimental/detekce_live.py serie --data F:/beton_snimani
   python tools/experimental/detekce_live.py serie --data F:/beton_snimani --pary 1 --bez-obrazku   (rychla zkouska)
+  python tools/experimental/detekce_live.py video --data F:/beton_snimani
+  python tools/experimental/detekce_live.py video --data F:/beton_snimani --snimku 50 --bez-obrazku   (rychla zkouska)
 """
 import argparse
 import json
@@ -58,7 +69,7 @@ ZTRATA_BODU, ZTRATA_PCT = 100, 70               # kriterium ztraty jako ve videu
 class Vysledek:
     R: np.ndarray | None        # None = blok tu neni
     t: np.ndarray | None
-    druh: str                   # "start" (fit z dane polohy); pozdeji "detekce" / "sledovani"
+    druh: str                   # "start" (fit z dane polohy), "detekce" nebo "sledovani"
     kvalita: dict               # bodu, do5mm_pct, rms_mm
 
     @property
@@ -90,10 +101,35 @@ class Lokalizator:
         return Vysledek(R, t, "start", q)
 
     def lokalizuj(self, a, b):
-        """Jeden okamzik ziveho obrazu. Zatim jen detekce (sledovani od posledni polohy: ukol 03)."""
-        v = self.detekce(a, b)
+        """Jeden okamzik ziveho obrazu: sledovani od posledni polohy, kdyz je; pri ztrate (nebo bez posledni
+        polohy) detekce. Pamatuje si jen posledni polohu."""
+        v = self.sledovani(a, b) if self.posledni is not None else None
+        if v is None or not v.nalezen:
+            ztraceno = v.kvalita if v is not None else None
+            v = self.detekce(a, b)
+            if ztraceno is not None:
+                v.kvalita["sledovani_ztraceno"] = ztraceno
         self.posledni = (v.R, v.t) if v.nalezen else None
         return v
+
+    def sledovani(self, a, b):
+        """Fit ze startu v posledni poloze; ze dvou soumernych poloh ta blizsi k posledni. Ztrata (kriterium
+        jako ve videu: < SLED["bodu"] bodu nebo < SLED["pct"] % do 5 mm, nebo rozpor za modelem / vedle horni
+        plochy nad SLED["rozpor_max"]) -> nenalezeno. Body pred modelem se nepocitaji (ruce na bloku).
+        Pamet se nemeni."""
+        R0, t0 = self.posledni
+        cl = self.mrak(a, b)
+        R, t, q = O.fit_near(cl, self.model, R0, t0, None)
+        if O.C.rot_angle(R0.T @ (R @ SYM)) < O.C.rot_angle(R0.T @ R):
+            R = R @ SYM
+        q = dict(q, bodu5=bodu5(q))
+        if SLED["rozpor_max"] is not None:
+            q.update(rozpor(cl.xyz, a, b, self.model, self.povrch, R, t, self.Rc, self.tc))
+            q["rozpor_sled"] = q["okoli"] + q["za_modelem"]
+        if (q["bodu"] < SLED["bodu"] or q.get("do5mm_pct", 0) < SLED["pct"]
+                or (SLED["rozpor_max"] is not None and q["rozpor_sled"] > SLED["rozpor_max"])):
+            return Vysledek(None, None, "sledovani", q)
+        return Vysledek(R, t, "sledovani", q)
 
     def detekce(self, a, b):
         """Poloha bez jakekoli predchozi znalosti: podlaha -> vrstvy nad podlahou -> shluk velikosti horni plochy
@@ -142,6 +178,13 @@ DET = {
     "rozpor_max": 65,             # okoli + pred + za modelem (bodu); vic = fit se vyradi
     "prah_bodu5": 150,           # blok tu neni: mene bodu do 5 mm od modelu ...
     "prah_pct": 70,               # ... nebo mene nez 70 % bodu fitu do 5 mm
+}
+
+
+SLED = {
+    "bodu": ZTRATA_BODU,          # ztrata sledovani: mene bodu fitu ...
+    "pct": ZTRATA_PCT,            # ... nebo mene % do 5 mm (kriterium z videa, otaceni_fit.py)
+    "rozpor_max": 65,             # ... nebo okoli + za modelem nad prahem (None = nepocitat); pred modelem ne
 }
 
 
@@ -594,10 +637,10 @@ def obrazek(job):
         img = cv2.imread(str(job["img"][role]), cv2.IMREAD_GRAYSCALE)
         if job["R"] is not None:
             parts.append(GR.panel(img, role, np.array(job["R"]), np.array(job["t"]), job["xyz"][role],
-                                  job["origin"][role], 1.6))
+                                  job["origin"][role], job.get("gain", 1.6)))
         else:
             x0, y0 = job["origin"][role]
-            cut = np.clip(img[y0:y0 + GR.CROP[1], x0:x0 + GR.CROP[0]].astype(np.float32) * 1.6, 0, 255)
+            cut = np.clip(img[y0:y0 + GR.CROP[1], x0:x0 + GR.CROP[0]].astype(np.float32) * job.get("gain", 1.6), 0, 255)
             cut = cv2.resize(cut.astype(np.uint8), None, fx=GR.SCALE, fy=GR.SCALE)
             parts.append(cv2.cvtColor(cut, cv2.COLOR_GRAY2BGR))
     view = np.hstack([parts[0], np.zeros((parts[0].shape[0], 4, 3), np.uint8), parts[1]])
@@ -718,19 +761,268 @@ def kresli_serii(data, model_path, calib_path, poses, rows, par, out, workers):
             print(f"obrazek {path}", flush=True)
 
 
+# ---------- video: detekce + sledovani ----------
+
+VIDEO = "20261211_170505_video_otaceni"
+
+
+def video_snimky(data):
+    """Snimky videa v poradi: [(index A, index B, posun B ms)], snimek A sparovany se snimkem B nejblizsim casem."""
+    from capture_meta import load_meta
+    meta = load_meta(data / "captures" / VIDEO)
+    frames = [f for f in meta["frames"] if f["step"] == "video"]
+    sa, sb = meta["cameras"]
+    ta = np.array([f["cameras"][sa]["ir1"]["timestamp_ms"] for f in frames])
+    tb = np.array([f["cameras"][sb]["ir1"]["timestamp_ms"] for f in frames])
+    out = []
+    for k, f in enumerate(frames):
+        j = int(np.abs(tb - ta[k]).argmin())
+        out.append((f["index"], frames[j]["index"], float(tb[j] - ta[k])))
+    return meta, out
+
+
+def init_lok(model_path, calib_path):
+    cv2.setNumThreads(1)
+    G["lok"] = Lokalizator.ze_souboru(model_path, calib_path)
+
+
+def video_ref_b(job):
+    """(b) pro jeden snimek: fit bez desky ze startu v referenci videa."""
+    k, a, b, R, t = job
+    v = G["lok"].fit_od(a, b, R, t)
+    return k, v.R, v.t
+
+
+def video_detekce(job):
+    """Samostatna detekce jednoho snimku videa (bez pameti): zachranila by detekce sledovani na tomto snimku?"""
+    k, a, b = job
+    t1 = time.perf_counter()
+    v = G["lok"].detekce(a, b)
+    return k, v, time.perf_counter() - t1
+
+
+def video_rezim(args):
+    """Prehrani videa snimek po snimku do jednoho lokalizatoru (nevidi budouci snimky, pamatuje si jen posledni
+    polohu). Reference = dosavadni fit videa (otaceni_video.json, s deskou), (b) = fit bez desky ze startu v ni."""
+    data = args.data
+    calib_path, _ = serie(data)
+    model_path = data / MODEL
+    folder = data / "captures" / VIDEO
+    out = data / "vystupy" / "detekce_live" / "video"
+    (out / "obrazky").mkdir(parents=True, exist_ok=True)
+    if args.sled_rozpor is not None:
+        SLED["rozpor_max"] = None if args.sled_rozpor < 0 else args.sled_rozpor
+    ref = json.loads((folder / "results" / "otaceni_video.json").read_text(encoding="utf-8"))["snimky"]
+    meta, snimky = video_snimky(data)
+    n = min(len(snimky), args.snimku or len(snimky))
+    with np.load(folder / "results" / "tecky.npz") as z:
+        dots = [(z[f"A{ia}"], z[f"B{ib}"]) for ia, ib, _ in snimky[:n]]
+    for k in range(n):
+        assert (ref[k]["index"], ref[k]["index_B"]) == snimky[k][:2], f"parovani snimku {k} nesouhlasi s referenci"
+    print("Parametry detekce (pevne):", json.dumps(DET), flush=True)
+    print("Parametry sledovani (pevne):", json.dumps(SLED), flush=True)
+
+    with ProcessPoolExecutor(args.workers, initializer=init_lok, initargs=(str(model_path), str(calib_path))) as pool:
+        # (b) a samostatna detekce na kazdem N-tem snimku (bez pameti; funguje i s rukama na bloku?): nezavisle
+        # snimky paralelne, dokoncene pred prehravanim, aby nezkreslovaly cas prehravani
+        fut = list(pool.map(video_ref_b, [(k, *dots[k], np.array(ref[k]["R"]), np.array(ref[k]["t"]))
+                                          for k in range(n)], chunksize=8))
+        fut_det = list(pool.map(video_detekce, [(k, *dots[k]) for k in range(0, n, args.detekce_krok)])) \
+            if args.detekce_krok > 0 else []
+        print(f"(b) a {len(fut_det)} samostatnych detekci hotovo", flush=True)
+        cv2.setNumThreads(1)
+        lok = Lokalizator.ze_souboru(model_path, calib_path)
+        rows = []
+        t0 = time.time()
+        for k in range(n):                                   # prehravani: lokalizator dostane jen tecky okamziku
+            t1 = time.perf_counter()
+            v = lok.lokalizuj(*dots[k])
+            dt = time.perf_counter() - t1
+            row = {"snimek": k, "index": snimky[k][0], "index_B": snimky[k][1], "nalezen": v.nalezen, "druh": v.druh,
+                   "kvalita": v.kvalita, "cas_s": round(dt, 3)}
+            if v.nalezen:
+                g = odchylka((v.R, v.t), (np.array(ref[k]["R"]), np.array(ref[k]["t"])))
+                row.update(R=v.R.round(6).tolist(), t=v.t.round(3).tolist(), od_ref=[round(x, 2) for x in g],
+                           ok=uspech(g))
+            rows.append(row)
+            if k % 100 == 0 or v.druh == "detekce" or not row.get("ok", False):
+                print(f"snimek {k:4d}  {v.druh:9s} {'nalezen' if v.nalezen else 'NENALEZEN'}  {dt:5.2f} s  "
+                      f"od ref {row.get('od_ref')}  bodu {v.kvalita.get('bodu')} do5 {v.kvalita.get('do5mm_pct')}  "
+                      f"okoli {v.kvalita.get('okoli')} pred {v.kvalita.get('pred_modelem')} "
+                      f"za {v.kvalita.get('za_modelem')}", flush=True)
+        print(f"prehrano {n} snimku za {time.time() - t0:.0f} s", flush=True)
+        for k, R, t in fut:
+            r = rows[k]
+            r["ref_b_od_ref"] = [round(x, 2) for x in odchylka((R, t), (np.array(ref[k]["R"]), np.array(ref[k]["t"])))]
+            if r["nalezen"]:
+                g = odchylka((np.array(r["R"]), np.array(r["t"])), (R, t))
+                r["od_b"], r["ok_b"] = [round(x, 2) for x in g], uspech(g)
+        samost = []
+        for k, v, dt in fut_det:
+            s = {"snimek": k, "nalezen": v.nalezen, "kvalita": v.kvalita, "cas_s": round(dt, 2)}
+            if v.nalezen:
+                g = odchylka((v.R, v.t), (np.array(ref[k]["R"]), np.array(ref[k]["t"])))
+                s.update(od_ref=[round(x, 2) for x in g], ok=uspech(g))
+            samost.append(s)
+
+    found =[r for r in rows if r["nalezen"]]
+    ok = [r for r in found if r["ok"]]
+    falesne = [r for r in found if not r["ok"]]
+    nenalez = [r for r in rows if not r["nalezen"]]
+    det = [r for r in rows if r["druh"] == "detekce"]
+    sled = [r for r in rows if r["druh"] == "sledovani"]
+    worst = sorted(found, key=lambda r: -max(r["od_ref"][0] / TOL_MM, r["od_ref"][1] / TOL_ST))[:5]
+
+    def cas(rr, f):
+        return f"{f([r['cas_s'] for r in rr]):.3f}" if rr else "-"
+
+    def mx(rr, key):
+        return max((r["kvalita"].get(key) or 0 for r in rr), default="-")
+    lines = [f"# Video: detekce + sledovani ({time.strftime('%Y-%m-%d %H:%M')})", "",
+             f"Data: `captures/{VIDEO}`, {n} snimku v poradi, 3D tecky z `results/tecky.npz` (snimek A + snimek B "
+             f"nejblizsim casem), model `{MODEL.as_posix()}`. Jeden lokalizator pro cele video, dostava jen tecky "
+             "okamziku, pamatuje si jen posledni polohu.",
+             f"Reference: `results/otaceni_video.json` (dosavadni fit videa, s deskou). Uspech: do {TOL_MM:g} mm a "
+             f"{TOL_ST:g} st (modulo 180 st). (b) = fit bez desky ze startu v referenci na stejnem snimku (informativne).",
+             "", "Parametry detekce (pevne):", "", "```", *(f"{k}: {v}" for k, v in DET.items()), "```", "",
+             "Parametry sledovani (pevne):", "", "```", *(f"{k}: {v}" for k, v in SLED.items()), "```", "",
+             "## Souhrn", "",
+             f"- Uspech proti referenci: {len(ok)} z {n} ({100 * len(ok) / n:.1f} %); proti (b): "
+             f"{sum(r.get('ok_b', False) for r in found)} z {n}.",
+             f"- Falesne polohy (nalezeno, mimo {TOL_MM:g} mm / {TOL_ST:g} st od reference): {len(falesne)}.",
+             f"- Nenalezeno (blok tu neni): {len(nenalez)}.",
+             f"- Detekci: {len(det)} (snimky {[r['snimek'] for r in det]}), z toho uspesnych "
+             f"{sum(r['nalezen'] for r in det)}; sledovani: {len(sled)}.",
+             f"- Cas na snimek (1 jadro): detekce median {cas(det, np.median)} s, max {cas(det, np.max)} s; "
+             f"sledovani median {cas(sled, np.median)} s, 95. percentil {cas(sled, lambda x: np.percentile(x, 95))} s, "
+             f"max {cas(sled, np.max)} s.",
+             f"- Odchylka od reference: median {np.median([r['od_ref'][0] for r in found]):.2f} mm / "
+             f"{np.median([r['od_ref'][1] for r in found]):.2f} st, max {max(r['od_ref'][0] for r in found):.2f} mm / "
+             f"{max(r['od_ref'][1] for r in found):.2f} st.",
+             f"- (b) od reference (strop bez desky): max {max(r['ref_b_od_ref'][0] for r in rows):.2f} mm / "
+             f"{max(r['ref_b_od_ref'][1] for r in rows):.2f} st, mimo toleranci "
+             f"{sum(not uspech(r['ref_b_od_ref']) for r in rows)} snimku.",
+             f"- Kvalita sledovani: bodu min {min((r['kvalita']['bodu'] for r in sled), default='-')}, do5mm % min "
+             f"{min((r['kvalita'].get('do5mm_pct') or 0 for r in sled), default='-')}; okoli max {mx(sled, 'okoli')}, "
+             f"za modelem max {mx(sled, 'za_modelem')}, okoli + za max {mx(sled, 'rozpor_sled')}, pred modelem max "
+             f"{mx(sled, 'pred_modelem')}.", ""]
+    lines += ["## Falesne polohy", ""]
+    lines += [f"- snimek {r['snimek']} ({r['druh']}): od ref {r['od_ref'][0]} mm / {r['od_ref'][1]} st, kvalita "
+              f"{r['kvalita']}" for r in falesne] or ["- zadne"]
+    lines += ["", "## Nenalezeno", ""]
+    lines += [f"- snimek {r['snimek']} ({r['druh']}): kvalita {r['kvalita']}" for r in nenalez] or ["- zadne"]
+    lines += ["", "## Detekce", ""]
+    lines += [f"- snimek {r['snimek']}: {'nalezen' if r['nalezen'] else 'nenalezen'}, {r['cas_s']} s, od ref "
+              f"{r.get('od_ref')}, kvalita {r['kvalita']}" for r in det] or ["- zadne"]
+    if samost:
+        sn = [s for s in samost if s["nalezen"]]
+        sc = np.array([s["cas_s"] for s in samost])
+        lines += ["", f"## Samostatna detekce na kazdem {args.detekce_krok}. snimku (bez pameti, soubezne procesy)", "",
+                  f"- Uspech {sum(s['ok'] for s in sn)} z {len(samost)}, falesne polohy "
+                  f"{sum(not s['ok'] for s in sn)}, nenalezeno {len(samost) - len(sn)}; cas median {np.median(sc):.1f} s, "
+                  f"max {sc.max():.1f} s (pri soubeznych procesech).",
+                  f"- Max od reference {max((s['od_ref'][0] for s in sn), default=0):.2f} mm / "
+                  f"{max((s['od_ref'][1] for s in sn), default=0):.2f} st; rozpor max "
+                  f"{max((s['kvalita'].get('rozpor') or 0 for s in sn), default=0)}, pred modelem max "
+                  f"{max((s['kvalita'].get('pred_modelem') or 0 for s in sn), default=0)}."]
+        lines += [f"- snimek {s['snimek']}: {'FALESNA POLOHA' if s['nalezen'] else 'nenalezen'}, od ref "
+                  f"{s.get('od_ref')}, kvalita {s['kvalita']}" for s in samost if not s.get("ok", False)]
+    lines += ["", "## Nejhorsi snimky (podle odchylky od reference vztazene k toleranci)", ""]
+    lines += [f"- snimek {r['snimek']} ({r['druh']}): od ref {r['od_ref'][0]} mm / {r['od_ref'][1]} st, od (b) "
+              f"{r.get('od_b')}, (b) od ref {r['ref_b_od_ref']}" for r in worst]
+    text = "\n".join(lines) + "\n"
+    (out / "video.md").write_text(text, encoding="utf-8")
+    (out / "video.json").write_text(json.dumps({
+        "parametry": {"data": str(data), "video": VIDEO, "kalibrace": str(calib_path), "model": str(model_path),
+                      "snimku": n, "detekce": DET, "sledovani": SLED, "tolerance_mm_st": [TOL_MM, TOL_ST]},
+        "snimky": rows, "samostatna_detekce": samost}, indent=0), encoding="utf-8")
+    graf_video(rows, out / "video.png")
+    print(text)
+    if not args.bez_obrazku:
+        vyber = sorted({0, n // 2, n - 1, *(r["snimek"] for r in worst), *(r["snimek"] for r in det),
+                        *(r["snimek"] for r in falesne), *(r["snimek"] for r in nenalez[:20])})
+        kresli_video(data, model_path, calib_path, meta, rows, ref, vyber, out / "obrazky", args.workers)
+    print(f"vystup: {out}")
+
+
+def graf_video(rows, path):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots(3, 1, figsize=(14, 9), sharex=True)
+    k = np.array([r["snimek"] for r in rows])
+    for j, (a, tol, unit) in enumerate(((ax[0], TOL_MM, "stred [mm]"), (ax[1], TOL_ST, "natoceni [st]"))):
+        a.plot(k, [r["od_ref"][j] if r["nalezen"] else np.nan for r in rows], label="lokalizator od reference")
+        a.plot(k, [r["ref_b_od_ref"][j] for r in rows], ":", label="(b) od reference")
+        a.axhline(tol, color="r", lw=0.8)
+        a.set(ylabel=unit)
+        a.legend(fontsize=8)
+        a.grid(alpha=0.3)
+    ax[2].plot(k, [r["cas_s"] for r in rows], ".", ms=2)
+    ax[2].set(ylabel="cas na snimek [s]", xlabel="snimek", yscale="log")
+    ax[2].grid(alpha=0.3)
+    for r in rows:
+        if r["druh"] == "detekce":
+            for a in ax:
+                a.axvline(r["snimek"], color="orange", lw=0.8)
+        if not r["nalezen"]:
+            ax[0].axvline(r["snimek"], color="gray", lw=0.5)
+    fig.suptitle("Video 2026-12-11: lokalizator proti dosavadnimu fitu (oranzove detekce, sede nenalezeno)")
+    fig.tight_layout()
+    fig.savefig(path, dpi=100)
+
+
+def kresli_video(data, model_path, calib_path, meta, rows, ref, vyber, out, workers):
+    """Obrys modelu z lokalizatoru pres IR obraz A a B vybranych snimku videa (snimky s emitory, gain 3)."""
+    from calib2cam import camera_geometry
+    import otaceni_grafika as GR
+    calib = json.loads(Path(calib_path).read_text(encoding="utf-8"))["kalibrace"]
+    folder = data / "captures" / VIDEO
+    serials = dict(zip("AB", meta["cameras"]))
+    geo = {r: camera_geometry(meta["cameras"][s]) for r, s in serials.items()}
+    org = GR.origins(ref, calib, geo, np.zeros(3))
+    jobs = []
+    with np.load(folder / "results" / "tecky.npz") as z:
+        for k in vyber:
+            r = rows[k]
+            q = r["kvalita"]
+            if r["nalezen"]:
+                stav = "OK" if r["ok"] else "FALESNA POLOHA"
+                t1 = (f"snimek {k} ({r['druh']}): {stav}, od reference {r['od_ref'][0]:.2f} mm / "
+                      f"{r['od_ref'][1]:.2f} st, od (b) {r['od_b'][0]:.2f} mm / {r['od_b'][1]:.2f} st")
+            else:
+                t1 = f"snimek {k} ({r['druh']}): BLOK TU NENI (nenalezeno)"
+            t2 = (f"cas {r['cas_s']:.2f} s, bodu {q.get('bodu')}, do 5 mm {q.get('do5mm_pct')} % ({q.get('bodu5')}), "
+                  f"RMS {q.get('rms_mm')} mm, okoli {q.get('okoli')}, pred {q.get('pred_modelem')}, "
+                  f"za {q.get('za_modelem')}")
+            jobs.append({"model": str(model_path), "calib": calib, "geo": geo, "origin": org,
+                         "img": {"A": folder / f"{serials['A']}_ir1_{r['index']:03d}.png",
+                                 "B": folder / f"{serials['B']}_ir1_{r['index_B']:03d}.png"},
+                         "xyz": {"A": z[f"A{r['index']}"], "B": z[f"B{r['index_B']}"]}, "R": r.get("R"),
+                         "t": r.get("t"), "text": [t1, t2], "gain": 3.0, "out": out / f"snimek_{k:04d}.png"})
+    with ProcessPoolExecutor(min(workers, len(jobs))) as pool:
+        for path in pool.map(obrazek, jobs):
+            print(f"obrazek {path}", flush=True)
+
+
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("rezim", choices=("povodi", "serie"))
+    p.add_argument("rezim", choices=("povodi", "serie", "video"))
     p.add_argument("--data", type=Path, default=O.F.ROOT if (O.F.ROOT / "captures").exists() else Path("F:/beton_snimani"),
                    help="koren s captures/, test_object/ a vystupy/, vychozi: %(default)s")
     p.add_argument("--starty", type=int, default=100, help="startu na polohu a uroven poruchy, vychozi: %(default)s")
     p.add_argument("--seed", type=int, default=0, help="seminko nahodnych startu, vychozi: %(default)s")
     p.add_argument("--pary", default="", help="serie: pary AB oddelene carkou, vychozi vsech 10")
-    p.add_argument("--bez-obrazku", action="store_true", help="serie: jen cisla, bez obrazku")
+    p.add_argument("--bez-obrazku", action="store_true", help="serie, video: jen cisla, bez obrazku")
+    p.add_argument("--snimku", type=int, default=0, help="video: jen prvnich N snimku (rychla zkouska), vychozi vsechny")
+    p.add_argument("--detekce-krok", type=int, default=10,
+                   help="video: navic samostatna detekce na kazdem N-tem snimku (0 = ne), vychozi: %(default)s")
+    p.add_argument("--sled-rozpor", type=int, default=None,
+                   help="video: prah rozporu sledovani (okoli + za modelem), -1 = nepocitat; vychozi SLED v kodu")
     p.add_argument("--workers", type=int, default=60, help="vychozi: %(default)s")
     return p.parse_args()
 
 
 if __name__ == "__main__":
     a = parse_args()
-    {"povodi": povodi, "serie": serie_rezim}[a.rezim](a)
+    {"povodi": povodi, "serie": serie_rezim, "video": video_rezim}[a.rezim](a)
