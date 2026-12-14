@@ -96,6 +96,8 @@ Pojmy v [GLOSSARY.md](../GLOSSARY.md). Rozhodnutí v PLAN.md oddíl 8 (2026-12-1
 
 ## Připomínat uživateli (až bude detekce z obou kamer spolehlivá)
 - **Detekce a fit z jediné kamery** (záloha při zakrytí jedné kamery). Uživatel 2026-12-14: řešit až po spolehlivé detekci z obou kamer; agent má připomenout.
+- **Hustá hloubka pro detekci** (hloubka pro každý pixel ze stereo párování, např. StereoSGBM, nebo hloubka přímo z kamery): baseline je jen na tečkách (uživatel 2026-12-14). Rozhodnout později, jestli stojí za implementaci. Uživatel se obává výkonu (výpočet pro ~1 milion pixelů na kameru a snímek).
+- **Výkon:** když nebudeme stíhat, zkusit nižší fps; 30 fps je podle uživatele zbytečně moc. Řešit až v případě potřeby.
 
 ## Potom (neřešit teď)
 - Externí pár ze dvou D457 + ChArUco kalibrace (fáze 2)
